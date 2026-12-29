@@ -52,7 +52,7 @@
   .btn.tiny{min-height:0;padding:7px 12px;font-size:12.5px;border-radius:999px}
   .actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}
   .actions .btn{flex:1 1 160px}
-  .consent{display:flex;align-items:center;gap:9px;justify-content:center;font-size:13px;font-weight:600;
+  .consent{display:flex;align-items:center;gap:9px;justify-content:flex-start;font-size:13px;font-weight:600;
     color:var(--dim);margin-top:16px;cursor:pointer}
   .consent input{width:auto;margin:0;flex:0 0 auto;accent-color:var(--acc)}
   .status{font-size:13.5px;margin-top:12px;line-height:1.8;color:var(--dim);white-space:pre-wrap}
@@ -123,11 +123,11 @@
       <input id="email" type="email" inputmode="email" autocomplete="email" dir="ltr" placeholder="you@example.com">
       <label for="password">كلمة السر</label>
       <input id="password" type="password" autocomplete="current-password" minlength="6" placeholder="٦ أحرف على الأقل">
+      <label class="consent"><input type="checkbox" id="agree"> أوافق على الشروط وسياسة الخصوصية</label>
       <div class="actions">
         <button class="btn primary" id="signupBtn" disabled>تسجيل جديد</button>
         <button class="btn" id="loginBtn">دخول</button>
       </div>
-      <label class="consent"><input type="checkbox" id="agree"> أوافق على الشروط وسياسة الخصوصية</label>
       <div class="status" id="gateStatus" role="status" aria-live="polite"></div>
     </div>
   </section>
@@ -728,7 +728,7 @@ function load(){
     keyEl.value = localStorage.getItem(storeKey(K.key)) || "";
     voiceEl.value = localStorage.getItem(storeKey(K.voice)) || "Sulafat";
     const st = localStorage.getItem(storeKey(K.style)); if(st !== null) styleEl.value = st;
-    const tx = localStorage.getItem(storeKey(K.text)); if(tx) textEl.value = tx;
+    textEl.value = localStorage.getItem(storeKey(K.text)) || "";
   }catch(e){}
   if(!voiceEl.value) voiceEl.value = "Sulafat";
   updateCount();
@@ -794,6 +794,12 @@ function showApp(email, uidv){
   appEl.classList.remove("hide");
   load();
   reqId = null; stopPolling(); setReqStatus(""); setReqBusy(false);
+  outCard.classList.add("hide");
+  clearLast();
+  try{ player.removeAttribute("src"); }catch(e){}
+  try{ dlEl.removeAttribute("href"); }catch(e){}
+  outInfo.textContent = "";
+  setBar(0);
   refreshKeyState();
   resumeRequest();
 }

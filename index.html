@@ -93,15 +93,6 @@
   </div>
   <div class="sub">اكتب أو الصق أي نص، اختار الصوت والأسلوب، واطلع ملف صوتي واحد جاهز للتحميل. عربي وإنجليزي ومخلوط في نفس النص.</div>
 
-  <div class="card hide" id="trialCard">
-    <label style="margin:0">جرّب من غير مفتاح</label>
-    <div class="hint" id="trialHint">عندك محاولتين مجانيتين على حسابك. اكتب نص قصير واضغط الزرار.</div>
-    <div class="row" style="margin-top:10px">
-      <button class="primary" id="trialGo">جرّب مرتين مجاناً</button>
-    </div>
-    <div class="status" id="trialStatus"></div>
-  </div>
-
   <div class="card">
     <label for="key">مفتاح Google AI Studio</label>
     <input id="key" type="password" autocomplete="off" spellcheck="false" placeholder="AIza...">
@@ -149,10 +140,19 @@
     <a class="dl" id="dl" download="voice-studio.wav">تحميل الملف</a>
   </div>
 
+  <div class="card" id="reqCard">
+    <label style="margin:0">اطلب الصوت (من غير مفتاح)</label>
+    <div class="hint">اكتب النص فوق، اختار الصوت والأسلوب، واضغط «اطلب الصوت». الطلب بيتولّد ويتحط هنا لوحده — عادة بياخد دقايق، والصفحة بتتابع لوحدها.</div>
+    <div class="row" style="margin-top:10px">
+      <button class="primary" id="reqGo">اطلب الصوت</button>
+    </div>
+    <div class="status" id="reqStatus"></div>
+  </div>
+
   <div class="card">
     <details>
       <summary>إزاي أستخدمه؟ وإيه حدود الاستخدام؟</summary>
-      <p>0) مش عندك مفتاح؟ عندك <b>محاولتين مجانيتين</b> على حسابك من غير أي مفتاح، وبعد ما يخلصوا هات مفتاحك المجاني.</p>
+      <p>0) مش عندك مفتاح؟ اكتب النص واضغط «اطلب الصوت» — الطلب بيتولّد ويتحط في الصفحة لوحده، والصفحة بتتابع الحالة كل ١٠ ثواني.</p>
       <p>1) هات مفتاح مجاني من <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener" style="color:var(--acc)">aistudio.google.com/apikey</a> والصقه فوق مرة واحدة.</p>
       <p>2) اكتب النص واختار الصوت. لو النص طويل، الأداة بتقسّمه تلقائيًا عند نهايات الجمل (حوالي 3800 حرف للجزء) وبتجمع الأجزاء في ملف WAV واحد بفواصل صغيرة، فمفيش قطع مسموع.</p>
       <p>3) <b>حد الاستخدام:</b> الحساب المجاني لجوجل له حد يومي للطلبات، وكل جزء من النص = طلب واحد. لو النص 6000 حرف يعني طلبين. لو خلص الحد، استنى لليوم اللي بعده أو استخدم مفتاح تاني.</p>
@@ -175,9 +175,8 @@ const API = "https://generativelanguage.googleapis.com/v1beta/interactions";
 const MODEL = "gemini-3.8-flash-tts";
 const CHUNK_LIMIT = 3800;
 const GAP_MS = 250;
-const FREE_FN = SUPABASE_URL + "/functions/v1/free-tts";
-const FREE_MAX_CHARS = 1500;
-const FREE_MAX_CHUNKS = 2;
+const REQ_MAX_CHARS = 1500;
+const REQ_POLL_MS = 10000;
 
 const VOICES = [
   ["Sulafat","سولافات — دافئ ومطمّن (الأنسب للشرح)"],
@@ -218,10 +217,10 @@ const keyEl=$("key"), voiceEl=$("voice"), styleEl=$("style"), textEl=$("text");
 const goBtn=$("go"), stopBtn=$("stop"), statusEl=$("status"), barWrap=$("barWrap"), bar=$("bar");
 const outCard=$("outCard"), player=$("player"), dlEl=$("dl"), outInfo=$("outInfo");
 const countEl=$("count"), chunkInfo=$("chunkInfo"), whoEl=$("who");
-const trialCard=$("trialCard"), trialGo=$("trialGo"), trialLeft=$("trialLeft"), trialHint=$("trialHint"), trialStatus=$("trialStatus");
+const reqCard=$("reqCard"), reqGo=$("reqGo"), reqStatus=$("reqStatus");
 
 let abortCtl=null, lastUrl=null, busy=false, uid=null;
-let freeRemaining=null;
+let reqId=null, reqTimer=null, reqStarted=0;
 const K = { key:"vs_key_v2", voice:"vs_voice_v2", style:"vs_style_v2", text:"vs_text_v2" };
 const storeKey = (name) => name + "::" + (uid || "anon");
 
@@ -373,73 +372,24 @@ async function callTts(chunk, voice, style, signal){
   return b64;
 }
 
-function beginBusy(){ busy = true; goBtn.disabled = true; stopBtn.disabled = false; renderTrial(); }
-function endBusy(){
-  busy = false; goBtn.disabled = false; stopBtn.disabled = true; abortCtl = null;
-  if(!outCard.classList.contains("hide")) setBar(100); else setBar(0);
-  renderTrial();
-}
-function clearLast(){ if(lastUrl){ try{ URL.revokeObjectURL(lastUrl); }catch(e){} lastUrl = null; } }
-
-function finishAudio(list){
-  const pieces=[]; let rate=24000, channels=1, bits=16, total=0;
-  for(const b64 of list){
-    const bytes = b64ToBytes(b64);
-    const w = parseWav(bytes);
-    let pcm, thisRate;
-    if(w){ pcm = w.pcm; thisRate = w.rate; channels = w.channels; bits = w.bits; }
-    else { pcm = bytes; thisRate = 24000; }
-    rate = thisRate || 24000;
-    pieces.push(pcm); total += pcm.length;
-  }
-  const frame = channels*(bits/8);
-  let gapLen = Math.round(rate*(GAP_MS/1000))*frame;
-  gapLen -= gapLen % frame;
-  const totalLen = total + gapLen*Math.max(0, pieces.length-1);
-  const merged = new Uint8Array(totalLen), gap = new Uint8Array(gapLen);
-  let off = 0;
-  for(let p=0;p<pieces.length;p++){
-    merged.set(pieces[p], off); off += pieces[p].length;
-    if(p < pieces.length-1){ merged.set(gap, off); off += gapLen; }
-  }
-  const blob = makeWav(merged, rate, channels, bits);
-  clearLast();
-  lastUrl = URL.createObjectURL(blob);
-  player.src = lastUrl;
-  dlEl.href = lastUrl;
-  const secs = Math.round(totalLen / (rate*frame));
-  const mm = Math.floor(secs/60), ss = secs%60;
-  dlEl.download = "voice-" + new Date().toISOString().slice(0,16).replace(/[:T]/g,"-") + ".wav";
-  outInfo.textContent = "المدة " + mm + ":" + (ss<10?"0":"") + ss +
-    " · " + (blob.size/1048576).toFixed(2) + " ميجا · " +
-    pieces.length.toLocaleString("ar-EG") + " جزء";
-  outCard.classList.remove("hide");
-  setBar(100);
-}
-
 async function generate(){
   if(busy) return;
   const key = keyEl.value.trim();
   const text = textEl.value.trim();
-  if(!key){
-    if(freeRemaining === null) await refreshTrial();
-    if(freeRemaining > 0) return generateFree();
-    setStatus("الصق مفتاح AI Studio الأول — مجاني من aistudio.google.com/apikey.","err");
-    return;
-  }
+  if(!key){ setStatus("الصق مفتاح AI Studio الأول.","err"); return; }
   if(!text){ setStatus("اكتب نص الأول.","err"); return; }
   save();
 
   const chunks = chunkText(text, CHUNK_LIMIT);
   if(!chunks.length){ setStatus("مفيش نص صالح.","err"); return; }
 
-  beginBusy();
+  busy = true; goBtn.disabled = true; stopBtn.disabled = false;
   outCard.classList.add("hide");
-  clearLast();
+  if(lastUrl){ try{ URL.revokeObjectURL(lastUrl); }catch(e){} lastUrl = null; }
   abortCtl = new AbortController();
   setBar(2);
 
-  const list = [];
+  const pieces = []; let rate = 24000, channels = 1, bits = 16, total = 0;
   try{
     for(let i=0;i<chunks.length;i++){
       setStatus("بيتولّد الجزء " + (i+1) + " من " + chunks.length + " …");
@@ -457,9 +407,37 @@ async function generate(){
           await new Promise((r)=>setTimeout(r, 1500));
         }
       }
-      list.push(b64);
+      const bytes = b64ToBytes(b64);
+      const w = parseWav(bytes);
+      let pcm, thisRate;
+      if(w){ pcm = w.pcm; thisRate = w.rate; channels = w.channels; bits = w.bits; }
+      else { pcm = bytes; thisRate = 24000; }
+      rate = thisRate || 24000;
+      pieces.push(pcm); total += pcm.length;
     }
-    finishAudio(list);
+
+    const frame = channels*(bits/8);
+    let gapLen = Math.round(rate*(GAP_MS/1000))*frame;
+    gapLen -= gapLen % frame;
+    const totalLen = total + gapLen*Math.max(0, pieces.length-1);
+    const merged = new Uint8Array(totalLen), gap = new Uint8Array(gapLen);
+    let off = 0;
+    for(let p=0;p<pieces.length;p++){
+      merged.set(pieces[p], off); off += pieces[p].length;
+      if(p < pieces.length-1){ merged.set(gap, off); off += gapLen; }
+    }
+    const blob = makeWav(merged, rate, channels, bits);
+    lastUrl = URL.createObjectURL(blob);
+    player.src = lastUrl;
+    dlEl.href = lastUrl;
+    const secs = Math.round(totalLen / (rate*frame));
+    const mm = Math.floor(secs/60), ss = secs%60;
+    dlEl.download = "voice-" + new Date().toISOString().slice(0,16).replace(/[:T]/g,"-") + ".wav";
+    outInfo.textContent = "المدة " + mm + ":" + (ss<10?"0":"") + ss +
+      " · " + (blob.size/1048576).toFixed(2) + " ميجا · " +
+      pieces.length.toLocaleString("ar-EG") + " جزء";
+    outCard.classList.remove("hide");
+    setBar(100);
     setStatus("تم. الملف جاهز تحت — اسمعه أو نزّله.","ok");
   }catch(err){
     if(err.name === "AbortError") setStatus("اتوقف.","warn");
@@ -469,11 +447,16 @@ async function generate(){
     }
     setBar(0);
   }finally{
-    endBusy();
+    busy = false; goBtn.disabled = false; stopBtn.disabled = true; abortCtl = null;
+    if(!outCard.classList.contains("hide")) setBar(100); else setBar(0);
   }
 }
 
-/* ---------- free trial (two generations from the server-side key) ---------- */
+/* ---------- طلبات الصوت: بتتولّد بره الأداة وتترفع على التخزين ---------- */
+const setReqStatus = (msg, cls)=>{ reqStatus.textContent = msg || ""; reqStatus.className = "status" + (cls ? " "+cls : ""); };
+function apiHeaders(token){ return { "apikey":SUPABASE_KEY, "Authorization":"Bearer " + token, "Content-Type":"application/json" }; }
+function stopPolling(){ if(reqTimer){ clearInterval(reqTimer); reqTimer = null; } }
+
 async function apiToken(){
   let s = readSession();
   if(!s || !s.access_token) return null;
@@ -484,103 +467,116 @@ async function apiToken(){
   return s.access_token;
 }
 
-async function freeCall(body){
-  const token = await apiToken();
-  if(!token) throw new Error("الجلسة خلصت. اعمل خروج وادخل تاني.");
-  const r = await fetch(FREE_FN, {
-    method:"POST",
-    headers:{ "apikey":SUPABASE_KEY, "Authorization":"Bearer " + token, "Content-Type":"application/json" },
-    body: JSON.stringify(body)
-  });
-  const j = await r.json().catch(()=>({}));
-  return { status:r.status, ok:r.ok, body:j };
-}
-
-function renderTrial(){
-  if(!trialCard) return;
-  const hasKey = !!(keyEl.value || "").trim();
-  if(hasKey || freeRemaining === null){ trialCard.classList.add("hide"); return; }
-  trialCard.classList.remove("hide");
-  const n = freeRemaining;
-  const ar = (v)=>Number(v).toLocaleString("ar-EG");
-  if(n > 0){
-    trialGo.classList.remove("hide");
-    trialGo.disabled = busy;
-    trialGo.textContent = n >= 2 ? "جرّب مرتين مجاناً" : ("جرّب مرة كمان — فاضل " + ar(n));
-    trialHint.innerHTML = "من غير مفتاح: عندك <b>" + ar(n) + "</b> محاولة مجانية على حسابك، ولحد " + ar(FREE_MAX_CHARS) + " حرف في المرة.";
-  }else{
-    trialGo.classList.add("hide");
-    trialHint.innerHTML = "المحاولتين المجانيتين خلصوا. هات مفتاح مجاني من " +
-      '<a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener" style="color:var(--acc)">aistudio.google.com/apikey</a>' +
-      " والصقه في خانة المفتاح تحت — وبعدها الأداة شغالة عادي.";
-  }
-  trialStatus.textContent = "";
-}
-
-async function refreshTrial(){
-  try{
-    const res = await freeCall({ action:"status" });
-    if(res.ok && typeof res.body.remaining === "number") freeRemaining = res.body.remaining;
-  }catch(e){}
-  renderTrial();
-}
-
-function freeError(res){
-  const j = res.body || {};
-  if(j.error === "limit_reached"){
-    freeRemaining = 0; renderTrial();
-    setStatus("المحاولتين المجانيتين خلصوا على الحساب ده. هات مفتاح مجاني من aistudio.google.com/apikey والصقه في خانة المفتاح فوق.","warn");
-  }else if(j.error === "too_long"){
-    setStatus("التجربة المجانية للنصوص القصيرة: لحد " + FREE_MAX_CHARS.toLocaleString("ar-EG") + " حرف. اقصر النص شوية أو استخدم مفتاحك.","warn");
-  }else if(j.error === "unauthorized"){
-    clearSession(); showGate(); showGateError("الجلسة خلصت. ادخل تاني.");
-  }else if(j.error === "gemini_failed" && j.status === 429){
-    setStatus("حد جوجل اليومي للتجربة المجانية وصل دلوقتي. جرّب بعد شوية، أو استخدم مفتاحك.","warn");
-    refreshTrial();
-  }else if(j.error === "gemini_failed" || j.error === "no_audio" || j.error === "upstream_unreachable"){
-    setStatus("جوجل مرحّلتش الصوت دلوقتي، ومحاولتك رجعتلك. جرّب تاني.","warn");
-    refreshTrial();
-  }else if(j.error === "server_misconfigured"){
-    setStatus("التجربة المجانية مش متظبطة دلوقتي. استخدم مفتاحك.","err");
-  }else{
-    setStatus("مشكلة في التجربة المجانية (" + (j.error || res.status) + "). جرّب تاني أو استخدم مفتاحك.","err");
-  }
-}
-
-async function generateFree(){
+async function requestAudio(){
   if(busy) return;
   const text = textEl.value.trim();
-  if(!text){ setStatus("اكتب نص الأول.","err"); return; }
-  if(!(freeRemaining > 0)){ renderTrial(); setStatus("المحاولتين المجانيتين خلصوا. هات مفتاح مجاني من aistudio.google.com/apikey.","warn"); return; }
-  const chunks = chunkText(text, CHUNK_LIMIT);
-  if(!chunks.length){ setStatus("مفيش نص صالح.","err"); return; }
-  const total = chunks.reduce((n,c)=>n+c.length,0);
-  if(total > FREE_MAX_CHARS || chunks.length > FREE_MAX_CHUNKS){
-    setStatus("التجربة المجانية للنصوص القصيرة: لحد " + FREE_MAX_CHARS.toLocaleString("ar-EG") + " حرف. اقصر النص شوية أو استخدم مفتاحك.","warn");
+  if(!text){ setReqStatus("اكتب النص الأول فوق.","err"); return; }
+  if(text.length > REQ_MAX_CHARS){ setReqStatus("الطلب الواحد لحد " + REQ_MAX_CHARS.toLocaleString("ar-EG") + " حرف. اقصر النص شوية.","warn"); return; }
+  const token = await apiToken();
+  if(!token){ clearSession(); showGate(); showGateError("الجلسة خلصت. ادخل تاني."); return; }
+  reqGo.disabled = true;
+  setReqStatus("بنبعت الطلب…");
+  try{
+    const r = await fetch(SUPABASE_URL + "/rest/v1/tts_requests", {
+      method:"POST",
+      headers: Object.assign(apiHeaders(token), { "Prefer":"return=representation" }),
+      body: JSON.stringify({ user_id: uid, text: text, voice: voiceEl.value, style: styleEl.value })
+    });
+    const rows = await r.json().catch(()=>null);
+    if(!r.ok || !Array.isArray(rows) || !rows.length){
+      setReqStatus("مقدرناش نبعت الطلب (" + r.status + "). جرّب تاني.","err");
+      reqGo.disabled = false;
+      return;
+    }
+    reqId = rows[0].id;
+    reqStarted = Date.now();
+    save();
+    setReqStatus("الطلب وصل، بيتولّد دلوقتي — عادة دقايق.");
+    startPolling();
+  }catch(e){
+    setReqStatus("مشكلة في الاتصال. جرّب تاني.","err");
+    reqGo.disabled = false;
+  }
+}
+
+function startPolling(){ stopPolling(); pollRequest(); reqTimer = setInterval(pollRequest, REQ_POLL_MS); }
+
+async function pollRequest(){
+  if(!reqId) return;
+  const token = await apiToken();
+  if(!token) return;
+  let row = null;
+  try{
+    const r = await fetch(SUPABASE_URL + "/rest/v1/tts_requests?id=eq." + reqId + "&select=id,status,audio_path,error,created_at", { headers: apiHeaders(token) });
+    const rows = await r.json();
+    row = Array.isArray(rows) ? rows[0] : null;
+  }catch(e){ return; }
+  if(!row) return;
+  const waited = Math.max(0, Math.round((Date.now() - reqStarted)/1000));
+  if(row.status === "pending" || row.status === "working"){
+    setReqStatus("الطلب وصل، بيتولّد دلوقتي — عادة دقايق.\nمستنيين " + waited.toLocaleString("ar-EG") + " ثانية…");
     return;
   }
-  save();
-  beginBusy();
-  outCard.classList.add("hide");
-  clearLast();
-  setBar(15);
-  setStatus("بيتولّد الصوت من التجربة المجانية…");
-  try{
-    const res = await freeCall({ action:"generate", chunks, voice:voiceEl.value, style:styleEl.value });
-    if(!res.ok){ freeError(res); return; }
-    if(typeof res.body.remaining === "number") freeRemaining = res.body.remaining;
-    renderTrial();
-    const list = Array.isArray(res.body.audios) ? res.body.audios : [];
-    if(!list.length){ setStatus("السيرفر رجّع رد من غير صوت. جرّب تاني.","err"); return; }
-    finishAudio(list);
-    setStatus(freeRemaining > 0
-      ? ("تم. الملف جاهز تحت، وفاضلك " + Number(freeRemaining).toLocaleString("ar-EG") + " محاولة مجانية.")
-      : "تم. دي كانت آخر محاولة مجانية — الملف جاهز تحت. بعد كده هات مفتاحك المجاني من aistudio.google.com/apikey.","ok");
-  }catch(e){
-    setStatus(e.message || "مشكلة في الاتصال. جرّب تاني.","err");
-  }finally{
-    endBusy();
+  stopPolling();
+  reqGo.disabled = false;
+  if(row.status === "done" && row.audio_path){
+    setReqStatus("الصوت جاهز — بنحمّله…");
+    try{ await playStored(row.audio_path); setReqStatus("تم. الملف جاهز تحت — اسمعه أو نزّله.","ok"); }
+    catch(e){ setReqStatus("الملف اتولد بس مقدرناش ننزّله. حدّث الصفحة وجرّب تاني.","err"); }
+    return;
   }
+  if(row.status === "error"){
+    setReqStatus("الطلب فشل: " + (row.error || "خطأ غير معروف") + "\nجرّب تبعت الطلب تاني.","err");
+  }
+}
+
+async function playStored(path){
+  const token = await apiToken();
+  if(!token) throw new Error("no session");
+  const s = await fetch(SUPABASE_URL + "/storage/v1/object/sign/tts-audio/" + path, {
+    method:"POST", headers: apiHeaders(token), body: JSON.stringify({ expiresIn: 3600 })
+  });
+  const j = await s.json().catch(()=>null);
+  if(!s.ok || !j || !j.signedURL) throw new Error("sign failed");
+  const b = await fetch(SUPABASE_URL + "/storage/v1" + j.signedURL);
+  if(!b.ok) throw new Error("download failed");
+  const blob = await b.blob();
+  clearLast();
+  lastUrl = URL.createObjectURL(blob);
+  player.src = lastUrl;
+  dlEl.href = lastUrl;
+  dlEl.download = "voice-" + new Date().toISOString().slice(0,16).replace(/[:T]/g,"-") + ".wav";
+  let secs = 0;
+  try{
+    const w = parseWav(new Uint8Array(await blob.arrayBuffer()));
+    if(w && w.rate) secs = Math.round(w.pcm.length / (w.rate * w.channels * (w.bits/8)));
+  }catch(e){}
+  const mm = Math.floor(secs/60), ss = secs%60;
+  outInfo.textContent = (secs ? ("المدة " + mm + ":" + (ss<10?"0":"") + ss + " · ") : "") + (blob.size/1048576).toFixed(2) + " ميجا";
+  outCard.classList.remove("hide");
+  setBar(100);
+}
+
+async function resumeRequest(){
+  const token = await apiToken();
+  if(!token || !uid) return;
+  try{
+    const r = await fetch(SUPABASE_URL + "/rest/v1/tts_requests?user_id=eq." + uid + "&order=created_at.desc&limit=1&select=id,status,audio_path,error,created_at", { headers: apiHeaders(token) });
+    const rows = await r.json();
+    const row = Array.isArray(rows) ? rows[0] : null;
+    if(!row) return;
+    if(row.status === "pending" || row.status === "working"){
+      reqId = row.id; reqStarted = Date.parse(row.created_at) || Date.now();
+      setReqStatus("الطلب وصل، بيتولّد دلوقتي — عادة دقايق.");
+      startPolling();
+    }else if(row.status === "done" && row.audio_path){
+      reqId = row.id;
+      await playStored(row.audio_path);
+      setReqStatus("آخر طلب جاهز — الملف تحت.","ok");
+    }else if(row.status === "error"){
+      setReqStatus("آخر طلب فشل: " + (row.error || "خطأ غير معروف"),"err");
+    }
+  }catch(e){}
 }
 
 /* ---------- storage per signed-in user ---------- */
@@ -608,8 +604,7 @@ VOICES.forEach(([v,label])=>{
   o.value = v; o.textContent = label;
   voiceEl.appendChild(o);
 });
-keyEl.addEventListener("change", ()=>{ save(); renderTrial(); });
-keyEl.addEventListener("input", renderTrial);
+keyEl.addEventListener("change", save);
 voiceEl.addEventListener("change", save);
 styleEl.addEventListener("change", save);
 styleEl.addEventListener("input", ()=>{ try{ localStorage.setItem(storeKey(K.style), styleEl.value); }catch(e){} });
@@ -622,7 +617,6 @@ $("forgetKey").addEventListener("click", ()=>{
   try{ localStorage.removeItem(storeKey(K.key)); }catch(e){}
   keyEl.value = "";
   setStatus("تم مسح المفتاح من المتصفح.","warn");
-  refreshTrial();
 });
 document.querySelectorAll("#stylePresets .chip").forEach((b)=>{
   b.addEventListener("click", ()=>{
@@ -631,7 +625,7 @@ document.querySelectorAll("#stylePresets .chip").forEach((b)=>{
   });
 });
 goBtn.addEventListener("click", generate);
-trialGo.addEventListener("click", generateFree);
+reqGo.addEventListener("click", requestAudio);
 stopBtn.addEventListener("click", ()=>{ if(abortCtl){ try{ abortCtl.abort(); }catch(e){} } });
 
 /* ---------- auth gate (Supabase email + password) ---------- */
@@ -655,9 +649,8 @@ function showApp(email, uidv){
   gateEl.classList.add("hide");
   appEl.classList.remove("hide");
   load();
-  freeRemaining = null;
-  renderTrial();
-  refreshTrial();
+  reqId = null; stopPolling(); setReqStatus(""); reqGo.disabled = false;
+  resumeRequest();
 }
 function showGate(){
   uid = null;
@@ -771,7 +764,7 @@ if(!configured){
 }
 
 /* test hook, no secrets */
-window.__voiceStudio = { chunkText, parseWav, makeWav, LIMIT: CHUNK_LIMIT, configured, readSession, getFree: ()=>freeRemaining, refreshTrial, FREE_FN, FREE_MAX_CHARS };
+window.__voiceStudio = { chunkText, parseWav, makeWav, LIMIT: CHUNK_LIMIT, configured, readSession, requestAudio, pollRequest, resumeRequest, playStored, getReq: ()=>reqId };
 </script>
 </body>
 </html>

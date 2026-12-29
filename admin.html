@@ -181,19 +181,14 @@ function renderRow(row){
       st.textContent = "بيرفع…"; st.className = "status";
       const t = await token();
       if(!t){ showGate(); return; }
-      const ext = (f.name.split(".").pop() || "wav").toLowerCase();
-      const path = row.user_id + "/" + row.id + "." + ext;
       try{
-        const up = await fetch(SUPABASE_URL + "/storage/v1/object/" + BUCKET + "/" + path, {
+        const up = await fetch(SUPABASE_URL + "/functions/v1/tts-admin?id=" + encodeURIComponent(row.id), {
           method:"POST",
-          headers:{ apikey:SUPABASE_KEY, Authorization:"Bearer " + t, "Content-Type": f.type || "audio/wav", "x-upsert":"true" },
+          headers:{ apikey:SUPABASE_KEY, Authorization:"Bearer " + t, "Content-Type": f.type || "audio/wav" },
           body: f
         });
-        if(!up.ok){ const txt = await up.text(); st.textContent = "الرفع فشل (" + up.status + "): " + txt.slice(0,160); st.className = "status err"; okBtn.disabled=false; failBtn.disabled=false; return; }
-        const done = await fetch(SUPABASE_URL + "/rest/v1/rpc/tts_admin_complete", {
-          method:"POST", headers:headers(t), body: JSON.stringify({ p_id: row.id, p_path: path })
-        });
-        if(!done.ok){ st.textContent = "الملف اترفع بس الحالة مش اتحدثت (" + done.status + ")."; st.className = "status err"; okBtn.disabled=false; failBtn.disabled=false; return; }
+        const res = await up.json().catch(()=>({}));
+        if(!up.ok || !res.ok){ st.textContent = "الرفع فشل (" + up.status + "): " + (res.error||"") + " " + (res.detail||""); st.className = "status err"; okBtn.disabled=false; failBtn.disabled=false; return; }
         st.textContent = "تم — المستخدم هيشوفه في خلال ١٠ ثواني."; st.className = "status ok";
         setTimeout(loadList, 800);
       }catch(e){ st.textContent = "مشكلة في الاتصال."; st.className = "status err"; okBtn.disabled=false; failBtn.disabled=false; }

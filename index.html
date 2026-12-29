@@ -67,12 +67,18 @@
 <div id="gate" class="gate hide">
   <h1>🎙️ استوديو الصوت</h1>
   <p>أداة صوت شخصية: تحوّل أي نص عربي أو إنجليزي لملف صوتي طبيعي.<br>
-     للدخول، اكتب إيميلك (جيميل) وهيوصلك رابط تدخل بيه على طول.</p>
+     سجّل جديد أو ادخل بحسابك بالإيميل وكلمة السر.</p>
   <input id="email" type="email" inputmode="email" autocomplete="email" dir="ltr"
          placeholder="you@gmail.com"
          style="text-align:center;font-size:16px;margin-bottom:10px">
-  <button class="gbtn" id="sendBtn" style="width:100%;justify-content:center">ابعتلي رابط الدخول</button>
-  <div class="status" id="gateStatus"></div>
+  <input id="password" type="password" autocomplete="current-password" minlength="6"
+         placeholder="كلمة السر (٦ أحرف على الأقل)" dir="rtl"
+         style="text-align:center;font-size:16px;margin-bottom:10px">
+  <div class="row">
+    <button class="gbtn" id="signupBtn">تسجيل جديد</button>
+    <button class="gbtn" id="loginBtn">دخول</button>
+  </div>
+  <div class="status" id="gateStatus" role="status" aria-live="polite"></div>
   <p style="font-size:12px;margin-top:14px">بياناتك محفوظة في متصفحك، ومفتاح الصوت بتاعك محدش بيشوفه غيرك.</p>
 </div>
 
@@ -480,7 +486,7 @@ document.querySelectorAll("#stylePresets .chip").forEach((b)=>{
 goBtn.addEventListener("click", generate);
 stopBtn.addEventListener("click", ()=>{ if(abortCtl){ try{ abortCtl.abort(); }catch(e){} } });
 
-/* ---------- auth gate (Supabase magic link) ---------- */
+/* ---------- auth gate (Supabase email + password) ---------- */
 const configured = !!(SUPABASE_URL && SUPABASE_KEY);
 const SESS_KEY = "vs_session_v1";
 
@@ -507,6 +513,16 @@ function showGate(){
   appEl.classList.add("hide");
   gateEl.classList.remove("hide");
 }
+function showGateError(message){
+  gateStatus.textContent = message;
+  gateStatus.className = "status err";
+}
+function sessionFromResponse(j){
+  if(!j || !j.access_token || !j.refresh_token || !j.user) return null;
+  return { access_token:j.access_token, refresh_token:j.refresh_token,
+    expires_at:Date.now() + (j.expires_in || 3600)*1000,
+    email:j.user.email || "", uid:j.user.id || "" };
+}
 
 async function fetchUser(accessToken){
   const r = await fetch(SUPABASE_URL + "/auth/v1/user", { headers: sbHeaders({ "Authorization": "Bearer " + accessToken }) });
@@ -516,91 +532,88 @@ async function fetchUser(accessToken){
 
 async function refreshSession(sess){
   const r = await fetch(SUPABASE_URL + "/auth/v1/token?grant_type=refresh_token", {
-    method: "POST", headers: sbHeaders(), body: JSON.stringify({ refresh_token: sess.refresh_token })
+    method:"POST", headers:sbHeaders(), body:JSON.stringify({ refresh_token:sess.refresh_token })
   });
   if(!r.ok) return null;
   const j = await r.json();
-  const s = { access_token: j.access_token, refresh_token: j.refresh_token,
-              expires_at: Date.now() + (j.expires_in || 3600)*1000, email: (j.user && j.user.email) || sess.email,
-              uid: (j.user && j.user.id) || sess.uid };
-  saveSession(s);
+  const s = sessionFromResponse(j);
+  if(s) saveSession(s);
   return s;
 }
 
-async function boot(){
-  // magic-link return: tokens arrive in the URL hash
-  if(location.hash && location.hash.indexOf("access_token=") > -1){
-    const h = new URLSearchParams(location.hash.slice(1));
-    if(h.get("error_description")){
-      gateStatus.textContent = "الرابط مش صالح أو انتهت صلاحيته. اطلب رابط جديد.";
-      gateStatus.className = "status err";
-      history.replaceState(null, "", location.pathname);
-    }else{
-      const s = { access_token: h.get("access_token"), refresh_token: h.get("refresh_token"),
-                  expires_at: Date.now() + parseInt(h.get("expires_in") || "3600", 10)*1000,
-                  email: "", uid: "" };
-      history.replaceState(null, "", location.pathname);
-      const u = await fetchUser(s.access_token);
-      if(u && u.email){ s.email = u.email; s.uid = u.id; saveSession(s); showApp(u.email, u.id); return; }
-      gateStatus.textContent = "تعذّر تأكيد الجلسة. جرّب الرابط تاني.";
-      gateStatus.className = "status err";
-    }
-  }
+function friendlyAuthError(data, status, mode){
+  const code = String((data && (data.code || data.error_code || data.error)) || "").toLowerCase();
+  const message = String((data && (data.msg || data.message || data.error_description)) || "").toLowerCase();
+  if(mode === "signup" && (status === 409 || /already registered|user already exists|email_exists/.test(code + " " + message)))
+    return "الإيميل ده مسجل بالفعل. اختار «دخول» بدل «تسجيل جديد».";
+  if(mode === "login" && (status === 400 || status === 401) && /invalid login credentials|invalid_credentials|invalid_grant|invalid password/.test(code + " " + message))
+    return "الإيميل أو كلمة السر مش صح. راجعهم وحاول تاني.";
+  if(mode === "signup" && /password.*(weak|short|length)|weak_password/.test(code + " " + message))
+    return "كلمة السر قصيرة أو ضعيفة. استخدم ٦ أحرف على الأقل.";
+  if(status === 429) return "طلبات كتير دلوقتي. استنى شوية وجرب تاني.";
+  return "حصلت مشكلة في الدخول. راجع الإيميل وكلمة السر وحاول تاني. (" + status + ")";
+}
 
-  let sess = readSession();
+async function authenticate(mode){
+  const email = ($("email").value || "").trim();
+  const password = $("password").value || "";
+  if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)){
+    showGateError("اكتب إيميل صحيح."); return;
+  }
+  if(password.length < 6){
+    showGateError("كلمة السر لازم تكون ٦ أحرف على الأقل."); return;
+  }
+  const button = mode === "signup" ? $("signupBtn") : $("loginBtn");
+  $("signupBtn").disabled = true; $("loginBtn").disabled = true;
+  gateStatus.textContent = mode === "signup" ? "بيتم إنشاء الحساب…" : "بيتم تسجيل الدخول…";
+  gateStatus.className = "status";
+  try{
+    const url = mode === "signup" ? SUPABASE_URL + "/auth/v1/signup" : SUPABASE_URL + "/auth/v1/token?grant_type=password";
+    const r = await fetch(url, { method:"POST", headers:sbHeaders(), body:JSON.stringify({ email, password }) });
+    const data = await r.json().catch(()=>({}));
+    if(!r.ok){ showGateError(friendlyAuthError(data, r.status, mode)); return; }
+    const session = sessionFromResponse(data);
+    if(!session){
+      if(mode === "signup") showGateError("الحساب اتعمل لكن الجلسة مش جاهزة. تأكد إن تأكيد الإيميل متوقف، وبعدها ادخل بحسابك.");
+      else showGateError("مقدرناش نبدأ الجلسة. حاول تاني.");
+      return;
+    }
+    saveSession(session);
+    try{ localStorage.setItem("vs_last_email", email); }catch(e){}
+    $("password").value = "";
+    showApp(session.email || email, session.uid);
+  }catch(e){
+    showGateError("مشكلة في الاتصال. جرّب تاني.");
+  }finally{
+    $("signupBtn").disabled = false; $("loginBtn").disabled = false;
+  }
+}
+
+async function boot(){
+  const sess = readSession();
   if(sess && sess.access_token){
-    if(sess.expires_at && sess.expires_at < Date.now() + 60000){
-      sess = await refreshSession(sess);
+    let current = sess;
+    if(sess.expires_at && sess.expires_at < Date.now() + 60000) current = await refreshSession(sess);
+    if(current && current.access_token){
+      const u = await fetchUser(current.access_token);
+      if(u && u.email){
+        current.email = u.email; current.uid = u.id; saveSession(current);
+        showApp(u.email, u.id); return;
+      }
     }
-    if(sess && sess.access_token){
-      const u = await fetchUser(sess.access_token);
-      if(u && u.email){ sess.email = u.email; sess.uid = u.id; saveSession(sess); showApp(u.email, u.id); return; }
-      clearSession();
-    }
+    clearSession();
   }
   showGate();
 }
 
 if(!configured){
   gateEl.classList.remove("hide");
-  $("sendBtn").classList.add("hide");
+  $("signupBtn").disabled = true; $("loginBtn").disabled = true;
   gateStatus.textContent = "التسجيل مش متفعّل على الصفحة دي بعد. الأداة مقفولة لحد ما يتظبط.";
   gateStatus.className = "status err";
 }else{
-  $("sendBtn").addEventListener("click", async ()=>{
-    const email = ($("email").value || "").trim();
-    if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)){
-      gateStatus.textContent = "اكتب إيميل صحيح.";
-      gateStatus.className = "status err"; return;
-    }
-    $("sendBtn").disabled = true;
-    gateStatus.textContent = "بيتبعت رابط الدخول…";
-    gateStatus.className = "status";
-    try{
-      const r = await fetch(SUPABASE_URL + "/auth/v1/otp", {
-        method: "POST", headers: sbHeaders(),
-        body: JSON.stringify({ email: email, create_user: true, email_redirect_to: location.origin + location.pathname })
-      });
-      if(r.status === 429){
-        gateStatus.textContent = "طلبات كتير على نفس الإيميل. استنى دقيقة وجرّب تاني.";
-        gateStatus.className = "status err";
-      }else if(!r.ok){
-        const t = await r.text();
-        gateStatus.textContent = "مقدرتش أبعت الرابط. جرّب تاني. (" + r.status + ")";
-        gateStatus.className = "status err";
-        console.error(t.slice(0,300));
-      }else{
-        gateStatus.textContent = "بعتنالك رابط على " + email + ". افتح الإيميل واضغط الرابط، وهترجع هنا مسجّل.";
-        gateStatus.className = "status ok";
-        try{ localStorage.setItem("vs_last_email", email); }catch(e){}
-      }
-    }catch(e){
-      gateStatus.textContent = "مشكلة في الاتصال. جرّب تاني.";
-      gateStatus.className = "status err";
-    }finally{
-      $("sendBtn").disabled = false;
-    }
-  });
+  $("signupBtn").addEventListener("click", ()=>authenticate("signup"));
+  $("loginBtn").addEventListener("click", ()=>authenticate("login"));
   try{ const le = localStorage.getItem("vs_last_email"); if(le) $("email").value = le; }catch(e){}
   $("out").addEventListener("click", ()=>{ clearSession(); showGate(); });
   boot();

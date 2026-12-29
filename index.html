@@ -466,6 +466,7 @@ function updateReqCount(){
 function setReqBusy(v){ reqInFlight = v; updateReqCount(); }
 function apiHeaders(token){ return { "apikey":SUPABASE_KEY, "Authorization":"Bearer " + token, "Content-Type":"application/json" }; }
 function stopPolling(){ if(reqTimer){ clearInterval(reqTimer); reqTimer = null; } }
+function clearLast(){ if(lastUrl){ try{ URL.revokeObjectURL(lastUrl); }catch(e){} lastUrl = null; } }
 
 async function apiToken(){
   let s = readSession();

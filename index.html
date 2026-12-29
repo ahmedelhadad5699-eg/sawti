@@ -143,6 +143,7 @@
   <div class="card" id="reqCard">
     <label style="margin:0">اطلب الصوت (من غير مفتاح)</label>
     <div class="hint">اكتب النص فوق، اختار الصوت والأسلوب، واضغط «اطلب الصوت». الطلب بيتولّد ويتحط هنا لوحده — عادة بياخد دقايق، والصفحة بتتابع لوحدها.</div>
+    <div class="hint" id="reqCount">٠ / ١٬٠٠٠ حرف</div>
     <div class="row" style="margin-top:10px">
       <button class="primary" id="reqGo">اطلب الصوت</button>
     </div>
@@ -175,7 +176,7 @@ const API = "https://generativelanguage.googleapis.com/v1beta/interactions";
 const MODEL = "gemini-3.8-flash-tts";
 const CHUNK_LIMIT = 3800;
 const GAP_MS = 250;
-const REQ_MAX_CHARS = 1500;
+const REQ_MAX_CHARS = 1000;
 const REQ_POLL_MS = 10000;
 
 const VOICES = [
@@ -217,10 +218,10 @@ const keyEl=$("key"), voiceEl=$("voice"), styleEl=$("style"), textEl=$("text");
 const goBtn=$("go"), stopBtn=$("stop"), statusEl=$("status"), barWrap=$("barWrap"), bar=$("bar");
 const outCard=$("outCard"), player=$("player"), dlEl=$("dl"), outInfo=$("outInfo");
 const countEl=$("count"), chunkInfo=$("chunkInfo"), whoEl=$("who");
-const reqCard=$("reqCard"), reqGo=$("reqGo"), reqStatus=$("reqStatus");
+const reqCard=$("reqCard"), reqGo=$("reqGo"), reqStatus=$("reqStatus"), reqCount=$("reqCount");
 
 let abortCtl=null, lastUrl=null, busy=false, uid=null;
-let reqId=null, reqTimer=null, reqStarted=0;
+let reqId=null, reqTimer=null, reqStarted=0, reqInFlight=false;
 const K = { key:"vs_key_v2", voice:"vs_voice_v2", style:"vs_style_v2", text:"vs_text_v2" };
 const storeKey = (name) => name + "::" + (uid || "anon");
 
@@ -454,6 +455,15 @@ async function generate(){
 
 /* ---------- طلبات الصوت: بتتولّد بره الأداة وتترفع على التخزين ---------- */
 const setReqStatus = (msg, cls)=>{ reqStatus.textContent = msg || ""; reqStatus.className = "status" + (cls ? " "+cls : ""); };
+function updateReqCount(){
+  if(!reqCount) return;
+  const n = (textEl.value || "").trim().length;
+  const ar = (v)=>Number(v).toLocaleString("ar-EG");
+  reqCount.textContent = ar(n) + " / " + ar(REQ_MAX_CHARS) + " حرف";
+  reqCount.style.color = n > REQ_MAX_CHARS ? "var(--err)" : "var(--dim)";
+  reqGo.disabled = reqInFlight || n === 0 || n > REQ_MAX_CHARS;
+}
+function setReqBusy(v){ reqInFlight = v; updateReqCount(); }
 function apiHeaders(token){ return { "apikey":SUPABASE_KEY, "Authorization":"Bearer " + token, "Content-Type":"application/json" }; }
 function stopPolling(){ if(reqTimer){ clearInterval(reqTimer); reqTimer = null; } }
 
@@ -474,7 +484,7 @@ async function requestAudio(){
   if(text.length > REQ_MAX_CHARS){ setReqStatus("الطلب الواحد لحد " + REQ_MAX_CHARS.toLocaleString("ar-EG") + " حرف. اقصر النص شوية.","warn"); return; }
   const token = await apiToken();
   if(!token){ clearSession(); showGate(); showGateError("الجلسة خلصت. ادخل تاني."); return; }
-  reqGo.disabled = true;
+  setReqBusy(true);
   setReqStatus("بنبعت الطلب…");
   try{
     const r = await fetch(SUPABASE_URL + "/rest/v1/tts_requests", {
@@ -485,7 +495,7 @@ async function requestAudio(){
     const rows = await r.json().catch(()=>null);
     if(!r.ok || !Array.isArray(rows) || !rows.length){
       setReqStatus("مقدرناش نبعت الطلب (" + r.status + "). جرّب تاني.","err");
-      reqGo.disabled = false;
+      setReqBusy(false);
       return;
     }
     reqId = rows[0].id;
@@ -495,7 +505,7 @@ async function requestAudio(){
     startPolling();
   }catch(e){
     setReqStatus("مشكلة في الاتصال. جرّب تاني.","err");
-    reqGo.disabled = false;
+    setReqBusy(false);
   }
 }
 
@@ -518,7 +528,7 @@ async function pollRequest(){
     return;
   }
   stopPolling();
-  reqGo.disabled = false;
+  setReqBusy(false);
   if(row.status === "done" && row.audio_path){
     setReqStatus("الصوت جاهز — بنحمّله…");
     try{ await playStored(row.audio_path); setReqStatus("تم. الملف جاهز تحت — اسمعه أو نزّله.","ok"); }
@@ -589,6 +599,7 @@ function load(){
   }catch(e){}
   if(!voiceEl.value) voiceEl.value = "Sulafat";
   updateCount();
+  updateReqCount();
 }
 function save(){
   try{
@@ -608,7 +619,7 @@ keyEl.addEventListener("change", save);
 voiceEl.addEventListener("change", save);
 styleEl.addEventListener("change", save);
 styleEl.addEventListener("input", ()=>{ try{ localStorage.setItem(storeKey(K.style), styleEl.value); }catch(e){} });
-textEl.addEventListener("input", ()=>{ updateCount(); try{ localStorage.setItem(storeKey(K.text), textEl.value); }catch(e){} });
+textEl.addEventListener("input", ()=>{ updateCount(); updateReqCount(); try{ localStorage.setItem(storeKey(K.text), textEl.value); }catch(e){} });
 $("toggleKey").addEventListener("click", (e)=>{
   if(keyEl.type === "password"){ keyEl.type = "text"; e.target.textContent = "إخفاء المفتاح"; }
   else { keyEl.type = "password"; e.target.textContent = "إظهار المفتاح"; }
@@ -649,7 +660,7 @@ function showApp(email, uidv){
   gateEl.classList.add("hide");
   appEl.classList.remove("hide");
   load();
-  reqId = null; stopPolling(); setReqStatus(""); reqGo.disabled = false;
+  reqId = null; stopPolling(); setReqStatus(""); setReqBusy(false);
   resumeRequest();
 }
 function showGate(){

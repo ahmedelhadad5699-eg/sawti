@@ -705,7 +705,7 @@ async function playStored(path){
   const mm = Math.floor(secs/60), ss = secs%60;
   outInfo.textContent = (secs ? ("المدة " + mm + ":" + (ss<10?"0":"") + ss + " · ") : "") + (blob.size/1048576).toFixed(2) + " ميجا";
   outCard.classList.remove("hide");
-  setBar(100);
+  setBar(0);
 }
 
 async function resumeRequest(){

@@ -1,0 +1,613 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>استوديو الصوت</title>
+<style>
+  :root{
+    --bg:#0b0f14; --card:#131a22; --card2:#18222c; --line:#243040;
+    --txt:#e8eef6; --dim:#93a4b8; --acc:#4da3ff; --acc2:#1f6fd0;
+    --ok:#3ddc97; --warn:#ffcc66; --err:#ff6b6b;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0;background:var(--bg);color:var(--txt);
+    font-family:"Segoe UI","Noto Naskh Arabic","Noto Sans Arabic",Tahoma,Arial,sans-serif;
+    -webkit-text-size-adjust:100%}
+  body{padding:14px 12px 40px;max-width:820px;margin:0 auto}
+  h1{font-size:20px;margin:4px 0 2px}
+  .sub{color:var(--dim);font-size:13px;margin-bottom:14px;line-height:1.6}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px}
+  label{display:block;font-size:13px;color:var(--dim);margin-bottom:6px}
+  textarea,input,select{width:100%;background:var(--card2);color:var(--txt);border:1px solid var(--line);
+    border-radius:10px;padding:10px;font-size:15px;font-family:inherit;line-height:1.6}
+  textarea{resize:vertical;min-height:90px}
+  textarea#text{min-height:180px}
+  select{appearance:none;background-image:linear-gradient(45deg,transparent 50%,var(--dim) 50%),linear-gradient(135deg,var(--dim) 50%,transparent 50%);
+    background-position:calc(0% + 14px) 50%,calc(0% + 19px) 50%;background-size:5px 5px,5px 5px;background-repeat:no-repeat}
+  .row{display:flex;gap:10px;flex-wrap:wrap}
+  .row > *{flex:1 1 220px;min-width:0}
+  button{font-family:inherit;font-size:15px;border-radius:10px;border:1px solid var(--line);
+    background:var(--card2);color:var(--txt);padding:11px 16px;cursor:pointer}
+  button:active{transform:translateY(1px)}
+  button.primary{background:var(--acc);border-color:var(--acc);color:#04121f;font-weight:700}
+  button.primary:disabled{background:#2a3b4d;border-color:#2a3b4d;color:#7d8fa3;cursor:not-allowed}
+  button.ghost{background:transparent}
+  .chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+  .chip{font-size:12.5px;padding:6px 10px;border-radius:999px;border:1px solid var(--line);
+    background:transparent;color:var(--dim)}
+  .meta{font-size:12.5px;color:var(--dim);margin-top:6px;display:flex;justify-content:space-between;gap:8px}
+  .bar{height:7px;background:#1d2836;border-radius:99px;overflow:hidden;margin-top:10px}
+  .bar > i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--acc2),var(--acc));transition:width .3s}
+  .status{font-size:13.5px;margin-top:8px;line-height:1.6;white-space:pre-wrap}
+  .status.err{color:var(--err)} .status.ok{color:var(--ok)} .status.warn{color:var(--warn)}
+  audio{width:100%;margin-top:10px}
+  .dl{display:inline-block;margin-top:10px;text-decoration:none;color:#04121f;background:var(--ok);
+    padding:10px 16px;border-radius:10px;font-weight:700;font-size:15px}
+  details{margin-top:6px} summary{cursor:pointer;color:var(--acc);font-size:14px}
+  details p,details li{color:var(--dim);font-size:13.5px;line-height:1.8}
+  code{background:#0f1620;border:1px solid var(--line);border-radius:6px;padding:1px 6px;font-size:12.5px;direction:ltr;display:inline-block}
+  .hide{display:none!important}
+  .hint{font-size:12px;color:var(--dim);margin-top:4px}
+  .topbar{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}
+  .who{font-size:12.5px;color:var(--dim);direction:ltr;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .gate{max-width:460px;margin:12vh auto 0;text-align:center}
+  .gate h1{font-size:22px}
+  .gate p{color:var(--dim);font-size:14px;line-height:1.9;margin:10px 0 18px}
+  .gbtn{display:inline-flex;align-items:center;gap:10px;background:#fff;color:#1f1f1f;border:0;
+    border-radius:10px;padding:12px 18px;font-size:15px;font-weight:700;cursor:pointer}
+  .gbtn svg{width:18px;height:18px;flex:0 0 auto}
+  .gate .status{text-align:center}
+</style>
+</head>
+<body>
+
+<!-- شاشة الدخول -->
+<div id="gate" class="gate hide">
+  <h1>🎙️ استوديو الصوت</h1>
+  <p>أداة صوت شخصية: تحوّل أي نص عربي أو إنجليزي لملف صوتي طبيعي.<br>
+     للدخول، اكتب إيميلك (جيميل) وهيوصلك رابط تدخل بيه على طول.</p>
+  <input id="email" type="email" inputmode="email" autocomplete="email" dir="ltr"
+         placeholder="you@gmail.com"
+         style="text-align:center;font-size:16px;margin-bottom:10px">
+  <button class="gbtn" id="sendBtn" style="width:100%;justify-content:center">ابعتلي رابط الدخول</button>
+  <div class="status" id="gateStatus"></div>
+  <p style="font-size:12px;margin-top:14px">بياناتك محفوظة في متصفحك، ومفتاح الصوت بتاعك محدش بيشوفه غيرك.</p>
+</div>
+
+<!-- الأداة -->
+<div id="app" class="hide">
+  <div class="topbar">
+    <h1>🎙️ استوديو الصوت</h1>
+    <div style="display:flex;align-items:center;gap:8px">
+      <span class="who" id="who"></span>
+      <button class="chip" id="out">خروج</button>
+    </div>
+  </div>
+  <div class="sub">اكتب أو الصق أي نص، اختار الصوت والأسلوب، واطلع ملف صوتي واحد جاهز للتحميل. عربي وإنجليزي ومخلوط في نفس النص.</div>
+
+  <div class="card">
+    <label for="key">مفتاح Google AI Studio</label>
+    <input id="key" type="password" autocomplete="off" spellcheck="false" placeholder="AIza...">
+    <div class="hint">بيتخزن في المتصفح بتاعك بس، مربوط بحسابك، ومش بيتبعت لأي مكان غير جوجل. <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener" style="color:var(--acc)">هات مفتاح مجاني من هنا</a></div>
+    <div class="chips">
+      <button class="chip" id="toggleKey" type="button">إظهار المفتاح</button>
+      <button class="chip" id="forgetKey" type="button">مسح المفتاح من المتصفح</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <label for="voice">الصوت</label>
+    <select id="voice"></select>
+    <label for="style" style="margin-top:12px">أسلوب الأداء (اختياري)</label>
+    <input id="style" type="text" placeholder="مثال: دافئ وواضح، كأنك بتشرح لصاحبك" value="دافئ وواضح، إيقاع طبيعي، شرح مبسّط">
+    <div class="chips" id="stylePresets">
+      <button class="chip" type="button" data-s="دافئ وواضح، إيقاع طبيعي، شرح مبسّط">شرح مبسّط</button>
+      <button class="chip" type="button" data-s="حماسي وسريع شوية، طاقة عالية، بتبشّر بحاجة حلوة">حماسي</button>
+      <button class="chip" type="button" data-s="هادئ وبطيء، صوت مطمئن، كأنك بتقرأ حد قبل النوم">هادئ</button>
+      <button class="chip" type="button" data-s="مذيع أخبار محترف، إلقاء واضح ومحايد، مخارج حروف دقيقة">مذيع</button>
+      <button class="chip" type="button" data-s="بتحكي قصة، تشويق ودراما خفيفة، وقفات محسوبة">حكواتي</button>
+      <button class="chip" type="button" data-s="">بدون أسلوب</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <label for="text">النص</label>
+    <textarea id="text" placeholder="اكتب هنا... يمكن تخلط عربي وإنجليزي في نفس النص، والمصطلحات الإنجليزية هتتقرأ إنجليزي."></textarea>
+    <div class="meta">
+      <span id="count">0 حرف</span>
+      <span id="chunkInfo"></span>
+    </div>
+    <div class="row" style="margin-top:12px">
+      <button class="primary" id="go">توليد الصوت</button>
+      <button class="ghost" id="stop" disabled>إيقاف</button>
+    </div>
+    <div class="bar hide" id="barWrap"><i id="bar"></i></div>
+    <div class="status" id="status"></div>
+  </div>
+
+  <div class="card hide" id="outCard">
+    <label>الملف الصوتي</label>
+    <audio id="player" controls preload="metadata"></audio>
+    <div class="meta"><span id="outInfo"></span></div>
+    <a class="dl" id="dl" download="voice-studio.wav">تحميل الملف</a>
+  </div>
+
+  <div class="card">
+    <details>
+      <summary>إزاي أستخدمه؟ وإيه حدود الاستخدام؟</summary>
+      <p>1) هات مفتاح مجاني من <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener" style="color:var(--acc)">aistudio.google.com/apikey</a> والصقه فوق مرة واحدة.</p>
+      <p>2) اكتب النص واختار الصوت. لو النص طويل، الأداة بتقسّمه تلقائيًا عند نهايات الجمل (حوالي 3800 حرف للجزء) وبتجمع الأجزاء في ملف WAV واحد بفواصل صغيرة، فمفيش قطع مسموع.</p>
+      <p>3) <b>حد الاستخدام:</b> الحساب المجاني لجوجل له حد يومي للطلبات، وكل جزء من النص = طلب واحد. لو النص 6000 حرف يعني طلبين. لو خلص الحد، استنى لليوم اللي بعده أو استخدم مفتاح تاني.</p>
+      <p>4) ممكن تحدد إيقاع ووقفات جوه النص نفسه بوسوم إنجليزي بين أقواس: <code>&lt;short pause&gt;</code> وقفة قصيرة، <code>&lt;long pause&gt;</code> وقفة طويلة، <code>&lt;breath&gt;</code> نفس، <code>&lt;laugh&gt;</code> ضحكة. الوسوم دي مش بتتقرأ، بتتنفّذ.</p>
+      <p>5) الأسلوب بيتحكم في نبرة الصوت كله؛ لو عايز تغيير في نص معين، اعمله في جملة منفصلة أو غيّر الأسلوب.</p>
+    </details>
+  </div>
+</div>
+
+<script type="module">
+/* ============================================================
+   بوابة الدخول: Supabase Auth — رابط دخول يتبعت على الإيميل.
+   مفيش أي سر هنا: المفتاح ده "publishable" ومخصص للاستخدام العام،
+   والحماية الحقيقية في قواعد المشروع نفسه.
+   ============================================================ */
+const SUPABASE_URL = "https://goymhobiztqmzudzmcsh.supabase.co";
+const SUPABASE_KEY = "sb_publishable_ASdNcCNO3ZP8OmM7vo0sXA_TGs7FnN9";
+
+const API = "https://generativelanguage.googleapis.com/v1beta/interactions";
+const MODEL = "gemini-3.8-flash-tts";
+const CHUNK_LIMIT = 3800;
+const GAP_MS = 250;
+
+const VOICES = [
+  ["Sulafat","سولافات — دافئ ومطمّن (الأنسب للشرح)"],
+  ["Despina","ديسبينا — ناعم ومصقول (راوي محترف)"],
+  ["Aoede","أويدي — خفيف وودود"],
+  ["Kore","كوري — حازم وواضح"],
+  ["Zephyr","زيفير — مشرق وحيوي"],
+  ["Achernar","أكرنار — هادئ وناعم جدًا"],
+  ["Callirrhoe","كاليروي — كاجوال ودافئ"],
+  ["Vindemiatrix","فينديمياتريكس — رقيق ومهدّي"],
+  ["Gacrux","جاكروكس — ناضج ووقور"],
+  ["Erinome","إرينومي — واضح ودقيق"],
+  ["Leda","ليدا — شاب وصغير (بنت)"],
+  ["Laomedeia","لاوميديا — مبتهج ومتحمس"],
+  ["Autonoe","أوتونوي — مشرق ومباشر"],
+  ["Pulcherrima","بولكيريما — واثق وجسور"],
+  ["Charon","كارون — معلوماتي (شرح وأخبار)"],
+  ["Achird","أكرد — ودود وقريب"],
+  ["Algieba","ألجيبا — ناعم وهادئ"],
+  ["Alnilam","ألنيلام — واثق وحاسم"],
+  ["Orus","أوروس — حازم ومباشر"],
+  ["Rasalgethi","راسالجيثي — معلوماتي"],
+  ["Sadaltager","سادالتاجر — معلّم/خبير"],
+  ["Schedar","شيدار — محايد ومتزن"],
+  ["Zubenelgenubi","زوبينيلجينوبي — كاجوال جدًا"],
+  ["Umbriel","أومبريل — ودود وهادي"],
+  ["Enceladus","إنسيلادوس — نفس قريب (رجل)"],
+  ["Fenrir","فينرير — متحمس ومتحرك"],
+  ["Algenib","ألجنيب — خشن ودرامي"],
+  ["Iapetus","إيابيتوس — واضح ودقيق (رجل)"],
+  ["Sadachbia","ساداشبيا — حيوي وكاريزما"],
+  ["Puck","باك — مرح وخفيف (رجل)"]
+];
+
+const $ = (id) => document.getElementById(id);
+const gateEl=$("gate"), appEl=$("app"), gateStatus=$("gateStatus"), gbtn=$("gbtn");
+const keyEl=$("key"), voiceEl=$("voice"), styleEl=$("style"), textEl=$("text");
+const goBtn=$("go"), stopBtn=$("stop"), statusEl=$("status"), barWrap=$("barWrap"), bar=$("bar");
+const outCard=$("outCard"), player=$("player"), dlEl=$("dl"), outInfo=$("outInfo");
+const countEl=$("count"), chunkInfo=$("chunkInfo"), whoEl=$("who");
+
+let abortCtl=null, lastUrl=null, busy=false, uid=null;
+const K = { key:"vs_key_v2", voice:"vs_voice_v2", style:"vs_style_v2", text:"vs_text_v2" };
+const storeKey = (name) => name + "::" + (uid || "anon");
+
+/* ---------- chunking ---------- */
+function chunkText(raw, limit){
+  const t = (raw||"").replace(/\r\n/g,"\n").replace(/[ \t]+/g," ").trim();
+  if(!t) return [];
+  const paras = t.split(/\n{2,}/);
+  const units = [];
+  paras.forEach((p)=>{
+    p = p.trim(); if(!p) return;
+    const sents = p.match(/[^.!?؟۔…\n]+[.!?؟۔…]*\s*/g) || [p];
+    sents.forEach((s)=>{ s=s.trim(); if(s) units.push(s); });
+  });
+  const chunks=[]; let cur="";
+  const push = ()=>{ if(cur.trim()) chunks.push(cur.trim()); cur=""; };
+  units.forEach((u)=>{
+    if(u.length > limit){
+      push();
+      const words=u.split(" "); let buf="";
+      words.forEach((w)=>{
+        if((buf+" "+w).trim().length > limit){ if(buf.trim()) chunks.push(buf.trim()); buf=w; }
+        else buf = (buf? buf+" ":"") + w;
+      });
+      cur = buf; return;
+    }
+    if((cur+" "+u).trim().length > limit){ push(); cur=u; }
+    else cur = (cur? cur+" ":"") + u;
+  });
+  push();
+  return chunks;
+}
+
+/* ---------- audio ---------- */
+function b64ToBytes(b64){
+  const bin = atob(b64), n = bin.length, out = new Uint8Array(n);
+  for(let i=0;i<n;i++) out[i]=bin.charCodeAt(i);
+  return out;
+}
+function parseWav(bytes){
+  if(bytes.length < 12) return null;
+  if(String.fromCharCode(bytes[0],bytes[1],bytes[2],bytes[3]) !== "RIFF") return null;
+  const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  let pos=12, rate=24000, ch=1, bits=16, pcm=null;
+  while(pos+8 <= bytes.length){
+    const id = String.fromCharCode(bytes[pos],bytes[pos+1],bytes[pos+2],bytes[pos+3]);
+    const size = dv.getUint32(pos+4, true);
+    const body = pos+8;
+    if(id === "fmt "){
+      ch = dv.getUint16(body+2, true);
+      rate = dv.getUint32(body+4, true);
+      bits = dv.getUint16(body+14, true);
+    } else if(id === "data"){
+      pcm = bytes.subarray(body, Math.min(bytes.length, body+size));
+      break;
+    }
+    pos = body + size + (size % 2);
+  }
+  return pcm ? {rate, channels:ch, bits, pcm} : null;
+}
+function makeWav(pcm, rate, channels, bits){
+  const blockAlign = channels*(bits/8);
+  const buf = new ArrayBuffer(44 + pcm.length);
+  const dv = new DataView(buf), b = new Uint8Array(buf);
+  const ws = (off,s)=>{ for(let i=0;i<s.length;i++) b[off+i]=s.charCodeAt(i); };
+  ws(0,"RIFF"); dv.setUint32(4, 36+pcm.length, true); ws(8,"WAVE");
+  ws(12,"fmt "); dv.setUint32(16,16,true); dv.setUint16(20,1,true);
+  dv.setUint16(22,channels,true); dv.setUint32(24,rate,true);
+  dv.setUint32(28,rate*blockAlign,true); dv.setUint16(32,blockAlign,true); dv.setUint16(34,bits,true);
+  ws(36,"data"); dv.setUint32(40,pcm.length,true);
+  b.set(pcm,44);
+  return new Blob([buf], {type:"audio/wav"});
+}
+function findAudio(resp){
+  let found=null;
+  const walk=(node, depth)=>{
+    if(!node || found || depth>7) return;
+    if(Array.isArray(node)){ node.forEach((x)=>walk(x, depth+1)); return; }
+    if(typeof node === "object"){
+      if(typeof node.data === "string" && node.data.length > 200 &&
+         (node.type === "audio" || node.mime_type || node.mimeType ||
+          node.data.slice(0,4) === "UklGR")){ found = node.data; return; }
+      Object.keys(node).forEach((k)=>walk(node[k], depth+1));
+    }
+  };
+  walk(resp,0);
+  return found;
+}
+function friendlyError(status, body){
+  let msg = "";
+  try{ msg = (body && body.error && (body.error.message || body.error.status)) || ""; }catch(e){}
+  if(status === 400 && /API key not valid|API_KEY_INVALID/i.test(msg))
+    return "المفتاح مش صحيح. اتأكد إنك لصقت مفتاح AI Studio كامل (يبدأ بـ AIza).";
+  if(status === 403)
+    return "المفتاح مش مسموح له يستخدم الموديل ده، أو المشروع مش متاح في المنطقة اللي انت فيها.";
+  if(status === 429)
+    return "وصلت لحد الطلبات اليومي للمفتاح المجاني. استنى شوية أو استخدم مفتاح تاني.";
+  if(status === 404)
+    return "الموديل أو الرابط مش موجود (404). ممكن جوجل غيّرت الإصدار.";
+  if(status === 500 || status === 503)
+    return "سيرفر جوجل مشغول دلوقتي. جرّب تاني بعد دقيقة.";
+  return msg ? ("خطأ " + status + ": " + msg) : ("خطأ " + status);
+}
+
+/* ---------- UI helpers ---------- */
+const setStatus = (msg, cls)=>{ statusEl.textContent = msg || ""; statusEl.className = "status" + (cls ? " "+cls : ""); };
+const setBar = (pct)=>{
+  if(pct <= 0){ barWrap.classList.add("hide"); bar.style.width="0%"; return; }
+  barWrap.classList.remove("hide");
+  bar.style.width = Math.max(2, Math.min(100, pct)) + "%";
+};
+function updateCount(){
+  const n = textEl.value.length;
+  countEl.textContent = n.toLocaleString("ar-EG") + " حرف";
+  const parts = chunkText(textEl.value, CHUNK_LIMIT).length;
+  chunkInfo.textContent = textEl.value.trim() ? (parts.toLocaleString("ar-EG") + " طلب/أجزاء") : "";
+}
+
+/* ---------- TTS ---------- */
+async function callTts(chunk, voice, style, signal){
+  const item = { type:"text", text: chunk };
+  if(style && style.trim()) item.annotations = [{ type:"speech_metadata", style: style.trim() }];
+  const payload = {
+    model: MODEL,
+    input: [{ type:"user_input", content:[item] }],
+    response_format: { type:"audio" },
+    generation_config: { speech_config: [ { voice } ] }
+  };
+  const r = await fetch(API, {
+    method:"POST",
+    headers:{ "Content-Type":"application/json", "x-goog-api-key": keyEl.value.trim() },
+    body: JSON.stringify(payload),
+    signal
+  });
+  const txt = await r.text();
+  let body = null;
+  try{ body = JSON.parse(txt); }catch(e){}
+  if(!r.ok){
+    const err = new Error(friendlyError(r.status, body));
+    err.detail = txt.slice(0,600); err.status = r.status;
+    throw err;
+  }
+  const b64 = findAudio(body);
+  if(!b64){
+    const e2 = new Error("السيرفر رجّع رد من غير صوت.");
+    e2.detail = txt.slice(0,600);
+    throw e2;
+  }
+  return b64;
+}
+
+async function generate(){
+  if(busy) return;
+  const key = keyEl.value.trim();
+  const text = textEl.value.trim();
+  if(!key){ setStatus("الصق مفتاح AI Studio الأول.","err"); return; }
+  if(!text){ setStatus("اكتب نص الأول.","err"); return; }
+  save();
+
+  const chunks = chunkText(text, CHUNK_LIMIT);
+  if(!chunks.length){ setStatus("مفيش نص صالح.","err"); return; }
+
+  busy = true; goBtn.disabled = true; stopBtn.disabled = false;
+  outCard.classList.add("hide");
+  if(lastUrl){ try{ URL.revokeObjectURL(lastUrl); }catch(e){} lastUrl = null; }
+  abortCtl = new AbortController();
+  setBar(2);
+
+  const pieces = []; let rate = 24000, channels = 1, bits = 16, total = 0;
+  try{
+    for(let i=0;i<chunks.length;i++){
+      setStatus("بيتولّد الجزء " + (i+1) + " من " + chunks.length + " …");
+      setBar(Math.round((i/chunks.length)*100));
+      let b64 = null, attempt = 0;
+      while(true){
+        try{ b64 = await callTts(chunks[i], voiceEl.value, styleEl.value, abortCtl.signal); break; }
+        catch(err){
+          if(err.name === "AbortError") throw err;
+          attempt++;
+          if(attempt >= 2 || err.status === 400 || err.status === 403 || err.status === 429){
+            if(err.detail) console.error(err.detail);
+            throw err;
+          }
+          await new Promise((r)=>setTimeout(r, 1500));
+        }
+      }
+      const bytes = b64ToBytes(b64);
+      const w = parseWav(bytes);
+      let pcm, thisRate;
+      if(w){ pcm = w.pcm; thisRate = w.rate; channels = w.channels; bits = w.bits; }
+      else { pcm = bytes; thisRate = 24000; }
+      rate = thisRate || 24000;
+      pieces.push(pcm); total += pcm.length;
+    }
+
+    const frame = channels*(bits/8);
+    let gapLen = Math.round(rate*(GAP_MS/1000))*frame;
+    gapLen -= gapLen % frame;
+    const totalLen = total + gapLen*Math.max(0, pieces.length-1);
+    const merged = new Uint8Array(totalLen), gap = new Uint8Array(gapLen);
+    let off = 0;
+    for(let p=0;p<pieces.length;p++){
+      merged.set(pieces[p], off); off += pieces[p].length;
+      if(p < pieces.length-1){ merged.set(gap, off); off += gapLen; }
+    }
+    const blob = makeWav(merged, rate, channels, bits);
+    lastUrl = URL.createObjectURL(blob);
+    player.src = lastUrl;
+    dlEl.href = lastUrl;
+    const secs = Math.round(totalLen / (rate*frame));
+    const mm = Math.floor(secs/60), ss = secs%60;
+    dlEl.download = "voice-" + new Date().toISOString().slice(0,16).replace(/[:T]/g,"-") + ".wav";
+    outInfo.textContent = "المدة " + mm + ":" + (ss<10?"0":"") + ss +
+      " · " + (blob.size/1048576).toFixed(2) + " ميجا · " +
+      pieces.length.toLocaleString("ar-EG") + " جزء";
+    outCard.classList.remove("hide");
+    setBar(100);
+    setStatus("تم. الملف جاهز تحت — اسمعه أو نزّله.","ok");
+  }catch(err){
+    if(err.name === "AbortError") setStatus("اتوقف.","warn");
+    else{
+      setStatus(err.message || "حصل خطأ غير متوقع.","err");
+      if(err.detail) console.error(err.detail);
+    }
+    setBar(0);
+  }finally{
+    busy = false; goBtn.disabled = false; stopBtn.disabled = true; abortCtl = null;
+    if(!outCard.classList.contains("hide")) setBar(100); else setBar(0);
+  }
+}
+
+/* ---------- storage per signed-in user ---------- */
+function load(){
+  try{
+    keyEl.value = localStorage.getItem(storeKey(K.key)) || "";
+    voiceEl.value = localStorage.getItem(storeKey(K.voice)) || "Sulafat";
+    const st = localStorage.getItem(storeKey(K.style)); if(st !== null) styleEl.value = st;
+    const tx = localStorage.getItem(storeKey(K.text)); if(tx) textEl.value = tx;
+  }catch(e){}
+  if(!voiceEl.value) voiceEl.value = "Sulafat";
+  updateCount();
+}
+function save(){
+  try{
+    localStorage.setItem(storeKey(K.key), keyEl.value.trim());
+    localStorage.setItem(storeKey(K.voice), voiceEl.value);
+    localStorage.setItem(storeKey(K.style), styleEl.value);
+  }catch(e){}
+}
+
+/* ---------- wire the tool ---------- */
+VOICES.forEach(([v,label])=>{
+  const o = document.createElement("option");
+  o.value = v; o.textContent = label;
+  voiceEl.appendChild(o);
+});
+keyEl.addEventListener("change", save);
+voiceEl.addEventListener("change", save);
+styleEl.addEventListener("change", save);
+styleEl.addEventListener("input", ()=>{ try{ localStorage.setItem(storeKey(K.style), styleEl.value); }catch(e){} });
+textEl.addEventListener("input", ()=>{ updateCount(); try{ localStorage.setItem(storeKey(K.text), textEl.value); }catch(e){} });
+$("toggleKey").addEventListener("click", (e)=>{
+  if(keyEl.type === "password"){ keyEl.type = "text"; e.target.textContent = "إخفاء المفتاح"; }
+  else { keyEl.type = "password"; e.target.textContent = "إظهار المفتاح"; }
+});
+$("forgetKey").addEventListener("click", ()=>{
+  try{ localStorage.removeItem(storeKey(K.key)); }catch(e){}
+  keyEl.value = "";
+  setStatus("تم مسح المفتاح من المتصفح.","warn");
+});
+document.querySelectorAll("#stylePresets .chip").forEach((b)=>{
+  b.addEventListener("click", ()=>{
+    styleEl.value = b.getAttribute("data-s") || "";
+    try{ localStorage.setItem(storeKey(K.style), styleEl.value); }catch(e){}
+  });
+});
+goBtn.addEventListener("click", generate);
+stopBtn.addEventListener("click", ()=>{ if(abortCtl){ try{ abortCtl.abort(); }catch(e){} } });
+
+/* ---------- auth gate (Supabase magic link) ---------- */
+const configured = !!(SUPABASE_URL && SUPABASE_KEY);
+const SESS_KEY = "vs_session_v1";
+
+function sbHeaders(extra){
+  return Object.assign({ "apikey": SUPABASE_KEY, "Content-Type": "application/json" }, extra || {});
+}
+function saveSession(s){
+  try{ localStorage.setItem(SESS_KEY, JSON.stringify(s)); }catch(e){}
+}
+function readSession(){
+  try{ return JSON.parse(localStorage.getItem(SESS_KEY) || "null"); }catch(e){ return null; }
+}
+function clearSession(){ try{ localStorage.removeItem(SESS_KEY); }catch(e){} }
+
+function showApp(email, uidv){
+  uid = uidv;
+  whoEl.textContent = email || "";
+  gateEl.classList.add("hide");
+  appEl.classList.remove("hide");
+  load();
+}
+function showGate(){
+  uid = null;
+  appEl.classList.add("hide");
+  gateEl.classList.remove("hide");
+}
+
+async function fetchUser(accessToken){
+  const r = await fetch(SUPABASE_URL + "/auth/v1/user", { headers: sbHeaders({ "Authorization": "Bearer " + accessToken }) });
+  if(!r.ok) return null;
+  return await r.json();
+}
+
+async function refreshSession(sess){
+  const r = await fetch(SUPABASE_URL + "/auth/v1/token?grant_type=refresh_token", {
+    method: "POST", headers: sbHeaders(), body: JSON.stringify({ refresh_token: sess.refresh_token })
+  });
+  if(!r.ok) return null;
+  const j = await r.json();
+  const s = { access_token: j.access_token, refresh_token: j.refresh_token,
+              expires_at: Date.now() + (j.expires_in || 3600)*1000, email: (j.user && j.user.email) || sess.email,
+              uid: (j.user && j.user.id) || sess.uid };
+  saveSession(s);
+  return s;
+}
+
+async function boot(){
+  // magic-link return: tokens arrive in the URL hash
+  if(location.hash && location.hash.indexOf("access_token=") > -1){
+    const h = new URLSearchParams(location.hash.slice(1));
+    if(h.get("error_description")){
+      gateStatus.textContent = "الرابط مش صالح أو انتهت صلاحيته. اطلب رابط جديد.";
+      gateStatus.className = "status err";
+      history.replaceState(null, "", location.pathname);
+    }else{
+      const s = { access_token: h.get("access_token"), refresh_token: h.get("refresh_token"),
+                  expires_at: Date.now() + parseInt(h.get("expires_in") || "3600", 10)*1000,
+                  email: "", uid: "" };
+      history.replaceState(null, "", location.pathname);
+      const u = await fetchUser(s.access_token);
+      if(u && u.email){ s.email = u.email; s.uid = u.id; saveSession(s); showApp(u.email, u.id); return; }
+      gateStatus.textContent = "تعذّر تأكيد الجلسة. جرّب الرابط تاني.";
+      gateStatus.className = "status err";
+    }
+  }
+
+  let sess = readSession();
+  if(sess && sess.access_token){
+    if(sess.expires_at && sess.expires_at < Date.now() + 60000){
+      sess = await refreshSession(sess);
+    }
+    if(sess && sess.access_token){
+      const u = await fetchUser(sess.access_token);
+      if(u && u.email){ sess.email = u.email; sess.uid = u.id; saveSession(sess); showApp(u.email, u.id); return; }
+      clearSession();
+    }
+  }
+  showGate();
+}
+
+if(!configured){
+  gateEl.classList.remove("hide");
+  $("sendBtn").classList.add("hide");
+  gateStatus.textContent = "التسجيل مش متفعّل على الصفحة دي بعد. الأداة مقفولة لحد ما يتظبط.";
+  gateStatus.className = "status err";
+}else{
+  $("sendBtn").addEventListener("click", async ()=>{
+    const email = ($("email").value || "").trim();
+    if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)){
+      gateStatus.textContent = "اكتب إيميل صحيح.";
+      gateStatus.className = "status err"; return;
+    }
+    $("sendBtn").disabled = true;
+    gateStatus.textContent = "بيتبعت رابط الدخول…";
+    gateStatus.className = "status";
+    try{
+      const r = await fetch(SUPABASE_URL + "/auth/v1/otp", {
+        method: "POST", headers: sbHeaders(),
+        body: JSON.stringify({ email: email, create_user: true, email_redirect_to: location.origin + location.pathname })
+      });
+      if(r.status === 429){
+        gateStatus.textContent = "طلبات كتير على نفس الإيميل. استنى دقيقة وجرّب تاني.";
+        gateStatus.className = "status err";
+      }else if(!r.ok){
+        const t = await r.text();
+        gateStatus.textContent = "مقدرتش أبعت الرابط. جرّب تاني. (" + r.status + ")";
+        gateStatus.className = "status err";
+        console.error(t.slice(0,300));
+      }else{
+        gateStatus.textContent = "بعتنالك رابط على " + email + ". افتح الإيميل واضغط الرابط، وهترجع هنا مسجّل.";
+        gateStatus.className = "status ok";
+        try{ localStorage.setItem("vs_last_email", email); }catch(e){}
+      }
+    }catch(e){
+      gateStatus.textContent = "مشكلة في الاتصال. جرّب تاني.";
+      gateStatus.className = "status err";
+    }finally{
+      $("sendBtn").disabled = false;
+    }
+  });
+  try{ const le = localStorage.getItem("vs_last_email"); if(le) $("email").value = le; }catch(e){}
+  $("out").addEventListener("click", ()=>{ clearSession(); showGate(); });
+  boot();
+}
+
+/* test hook, no secrets */
+window.__voiceStudio = { chunkText, parseWav, makeWav, LIMIT: CHUNK_LIMIT, configured, readSession };
+</script>
+</body>
+</html>

@@ -380,6 +380,19 @@ async function requestAudio(){
   }catch(e){setReqStatus("مشكلة في الاتصال. جرّب تاني.","err");}
   finally{setReqBusy(false);}
 }
+function load(){
+  try{
+    voiceEl.value=localStorage.getItem(storeKey(K.voice))||"Sulafat";
+    const style=localStorage.getItem(storeKey(K.style));
+    if(style!==null)styleEl.value=style;
+    textEl.value=localStorage.getItem(storeKey(K.text))||"";
+  }catch(e){}
+  if(!voiceEl.value)voiceEl.value="Sulafat";
+  syncVoicePicker();updateReqCount();
+}
+function save(){
+  try{localStorage.setItem(storeKey(K.voice),voiceEl.value);localStorage.setItem(storeKey(K.style),styleEl.value);}catch(e){}
+}
 async function recordAcceptance(token,userId){
   try{await fetch(SUPABASE_URL+"/rest/v1/terms_acceptances",{method:"POST",headers:Object.assign(apiHeaders(token),{"Prefer":"return=minimal"}),body:JSON.stringify({user_id:userId,version:TERMS_VERSION})});}catch(e){}
 }

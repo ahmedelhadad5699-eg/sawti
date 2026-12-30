@@ -499,6 +499,22 @@ styleEl.addEventListener("input",()=>{try{localStorage.setItem(storeKey(K.style)
 styleEl.addEventListener("change",save);voiceEl.addEventListener("change",()=>{syncVoicePicker();save();});
 document.querySelectorAll("#stylePresets .chip").forEach((button)=>button.addEventListener("click",()=>{styleEl.value=button.dataset.s||"";save();}));
 generateButton.addEventListener("click",requestAudio);
+dlEl.addEventListener("click",async(event)=>{
+  const url=dlEl.href;
+  if(!url)return;
+  event.preventDefault();
+  try{
+    const response=await fetch(url);
+    if(!response.ok)throw new Error("download");
+    const blob=await response.blob();
+    if(!blob.size)throw new Error("empty");
+    const objectUrl=URL.createObjectURL(blob);
+    const link=document.createElement("a");
+    link.href=objectUrl;link.download="sawti.mp3";
+    document.body.appendChild(link);link.click();link.remove();
+    setTimeout(()=>URL.revokeObjectURL(objectUrl),30000);
+  }catch(e){setReqStatus("تعذّر تحميل الملف. حاول تاني.","err");}
+});
 $("playToggle").addEventListener("click",()=>{if(player.paused)player.play().catch(()=>{});else player.pause();});
 pdfButton.addEventListener("click",()=>pdfFile.click());
 pdfFile.addEventListener("change",()=>extractPdf(pdfFile.files&&pdfFile.files[0]));

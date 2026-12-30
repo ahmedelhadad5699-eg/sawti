@@ -264,10 +264,10 @@ function syncVoicePicker(){
 async function loadVoiceCatalog(){
   voicesReady=false;
   voiceChoices.replaceChildren();voiceEl.replaceChildren();updateReqCount();
-  const token=await apiToken();
-  if(!token){clearSession();showGate();showGateError("الجلسة خلصت. ادخل بحسابك تاني.");return false;}
   setReqStatus("بنحمّل الأصوات المتاحة…","warn");
   try{
+    const token=await apiToken();
+    if(!token){clearSession();showGate();showGateError("الجلسة خلصت. ادخل بحسابك تاني.");return false;}
     const response=await fetch(SUPABASE_URL+"/functions/v1/tts-api",{
       method:"POST",headers:apiHeaders(token),body:JSON.stringify({action:"voices"})
     });
@@ -336,7 +336,9 @@ async function requestAudio(){
   }
   if(!voiceEl.value){setReqStatus("اختار صوت من القائمة قبل التوليد.","err");return;}
   if(!voicesReady){setReqStatus("قائمة الأصوات لسه مش جاهزة. حدّث الصفحة وحاول تاني.","err");return;}
-  const identity=await authenticatedIdentity();
+  let identity;
+  try{identity=await authenticatedIdentity();}
+  catch(e){setReqStatus("مشكلة في الاتصال. حاول تاني.","err");return;}
   if(!identity){clearSession();showGate();showGateError("الجلسة خلصت. ادخل بحسابك تاني.");return;}
   if(isTestAccount(identity.email)){clearSession();try{localStorage.removeItem("vs_last_email");}catch(e){}showGate();showGateError("دي جلسة اختبار. سجّل الدخول بحسابك الشخصي لاستخدام التوليد.");return;}
   if(identity.userId!==uid||identity.email.toLowerCase()!==String(whoEl.textContent||"").toLowerCase()){
@@ -380,27 +382,85 @@ function save(){
 async function recordAcceptance(token,userId){
   try{await fetch(SUPABASE_URL+"/rest/v1/terms_acceptances",{method:"POST",headers:Object.assign(apiHeaders(token),{"Prefer":"return=minimal"}),body:JSON.stringify({user_id:userId,version:TERMS_VERSION})});}catch(e){}
 }
+let tesseractLoad=null;
+function ensureTesseract(){
+  if(window.Tesseract)return Promise.resolve(window.Tesseract);
+  if(!tesseractLoad)tesseractLoad=new Promise((resolve,reject)=>{
+    const script=document.createElement("script");script.src="https://cdn.jsdelivr.net/npm/tesseract.js@7.0.0/dist/tesseract.min.js";
+    script.onload=()=>window.Tesseract?resolve(window.Tesseract):reject(new Error("ocr_load"));
+    script.onerror=()=>reject(new Error("ocr_load"));document.head.appendChild(script);
+  });
+  return tesseractLoad;
+}
+function pageTextFromItems(items){
+  let value="";
+  for(const item of items){
+    if(typeof item.str!=="string"||!item.str)continue;
+    value+=item.str+(item.hasEOL?"\n":" ");
+  }
+  return value.replace(/[ \t]+\n/g,"\n").replace(/[ \t]{2,}/g," ").trim();
+}
 async function extractPdf(file){
   if(!file)return;
   pdfStatus.textContent="بنفحص الملف محليًا…";
   if(!window.pdfjsLib){pdfStatus.textContent="تعذّرت قراءة PDF. حدّث الصفحة وحاول تاني.";return;}
+  let pdf=null,fileUrl=null,worker=null,canvas=document.createElement("canvas"),usedOcr=false;
   try{
-    const task=window.pdfjsLib.getDocument({data:new Uint8Array(await file.arrayBuffer())});
-    const pdf=await task.promise,textPages=[];
-    for(let pageNumber=1;pageNumber<=pdf.numPages;pageNumber++){
+    fileUrl=URL.createObjectURL(file);
+    const task=window.pdfjsLib.getDocument({url:fileUrl});
+    pdf=await task.promise;
+    const total=pdf.numPages,textPages=new Array(total).fill("");
+    for(let pageNumber=1;pageNumber<=total;pageNumber++){
+      pdfStatus.textContent="بنستخرج النص من صفحة "+Number(pageNumber).toLocaleString("ar-EG")+" من "+Number(total).toLocaleString("ar-EG")+"…";
       const page=await pdf.getPage(pageNumber),content=await page.getTextContent();
-      const words=content.items.filter((item)=>typeof item.str==="string").map((item)=>item.str).filter(Boolean);
-      textPages.push(words.join(" "));
+      textPages[pageNumber-1]=pageTextFromItems(content.items);
+      page.cleanup();
+      if(pageNumber%4===0)await new Promise((resolve)=>requestAnimationFrame(resolve));
     }
-    const extracted=textPages.join("\n\n").replace(/[ \t]+\n/g,"\n").trim();
-    if(!extracted){pdfStatus.textContent="الملف مفيهوش نص قابل للقراءة. ممكن يكون صورة ممسوحة ضوئيًا.";await pdf.destroy();return;}
+    const scannedPages=textPages.map((value,index)=>value?null:index+1).filter(Boolean);
+    if(scannedPages.length){
+      pdfStatus.textContent="بعض الصفحات صور، بنحاول نقرأها محليًا…";
+      const Tesseract=await ensureTesseract();
+      worker=await Tesseract.createWorker("ara+eng",1,{logger:(message)=>{
+        if(message.status==="recognizing text"&&Number.isFinite(message.progress)){
+          pdfStatus.textContent="بنقرأ الصفحات المصورة محليًا… "+Number(scannedPages.length).toLocaleString("ar-EG")+" صفحة";
+        }
+      }});
+      for(let index=0;index<scannedPages.length;index++){
+        const pageNumber=scannedPages[index];
+        pdfStatus.textContent="OCR محليًا، صفحة "+Number(index+1).toLocaleString("ar-EG")+" من "+Number(scannedPages.length).toLocaleString("ar-EG")+"…";
+        const page=await pdf.getPage(pageNumber),base=page.getViewport({scale:1});
+        const scale=Math.min(2.2,1800/Math.max(base.width,base.height)),viewport=page.getViewport({scale});
+        canvas.width=Math.ceil(viewport.width);canvas.height=Math.ceil(viewport.height);
+        await page.render({canvasContext:canvas.getContext("2d"),viewport}).promise;
+        const result=await worker.recognize(canvas);
+        textPages[pageNumber-1]=(result.data.text||"").trim();usedOcr=true;
+        page.cleanup();canvas.width=0;canvas.height=0;
+        await new Promise((resolve)=>requestAnimationFrame(resolve));
+      }
+    }
+    const extracted=textPages.filter(Boolean).join("\n\n").replace(/[ \t]+\n/g,"\n").trim();
+    if(!extracted){
+      pdfStatus.textContent="ماقدرناش نقرأ نص واضح من الملف. تأكد إن الصفحات واضحة ومش محمية، أو جرّب PDF تاني.";
+      return;
+    }
     textEl.value=extracted;updateReqCount();
     try{localStorage.setItem(storeKey(K.text),textEl.value);}catch(e){}
-    pdfStatus.textContent="تم استخراج النص من "+Number(pdf.numPages).toLocaleString("ar-EG")+" صفحة ووضعه في المربع. راجعه، ثم اختار الصوت واضغط «توليد الصوت».";
+    const limitMessage=extracted.length>accountLimit?" النص أطول من حد التوليد الحالي، اختصره قبل ما تولّد الصوت.":" راجع النص قبل التوليد.";
+    pdfStatus.textContent=usedOcr
+      ?"تمت قراءة "+Number(total).toLocaleString("ar-EG")+" صفحة، بما فيها الصفحات المصورة. "+Number(extracted.length).toLocaleString("ar-EG")+" حرف."+limitMessage
+      :"تم استخراج النص من "+Number(total).toLocaleString("ar-EG")+" صفحة. "+Number(extracted.length).toLocaleString("ar-EG")+" حرف."+limitMessage;
     textEl.focus();
-    await pdf.destroy();
-  }catch(e){pdfStatus.textContent="ماقدرناش نقرا الملف. تأكد إنه PDF سليم ومش محمي.";}
-  finally{pdfFile.value="";}
+  }catch(e){
+    pdfStatus.textContent=e&&e.message==="ocr_load"
+      ?"تعذّر تحميل OCR. اتأكد من اتصال الإنترنت وحاول تاني. الملف لم يُرفع للخادم."
+      :"ماقدرناش نقرا الملف. تأكد إنه PDF سليم ومش محمي بكلمة سر، أو جرّب نسخة أوضح.";
+  }finally{
+    if(worker)try{await worker.terminate();}catch(e){}
+    if(pdf)try{await pdf.destroy();}catch(e){}
+    if(fileUrl)URL.revokeObjectURL(fileUrl);
+    canvas.width=0;canvas.height=0;pdfFile.value="";
+  }
 }
 async function loadAccountPolicy(){
   accountLimit=1000;policyReady=true;updateReqCount();
@@ -427,7 +487,7 @@ function sessionFromResponse(data){
   return {access_token:data.access_token,refresh_token:data.refresh_token,expires_at:Date.now()+(data.expires_in||3600)*1000,email:data.user.email||"",uid:data.user.id||""};
 }
 function sbHeaders(extra){return Object.assign({"apikey":SUPABASE_KEY,"Content-Type":"application/json"},extra||{});}
-async function fetchUser(accessToken){const response=await fetch(SUPABASE_URL+"/auth/v1/user",{headers:sbHeaders({"Authorization":"Bearer "+accessToken})});if(!response.ok)return null;return await response.json();}
+async function fetchUser(accessToken){const response=await fetch(SUPABASE_URL+"/auth/v1/user",{headers:sbHeaders({"Authorization":"Bearer "+accessToken})});if(response.status===401||response.status===403)return null;if(!response.ok)throw new Error("auth_user");return await response.json();}
 async function refreshSession(session){
   const response=await fetch(SUPABASE_URL+"/auth/v1/token?grant_type=refresh_token",{method:"POST",headers:sbHeaders(),body:JSON.stringify({refresh_token:session.refresh_token})});
   if(!response.ok)return null;const data=await response.json();const updated=sessionFromResponse(data);if(updated)saveSession(updated);return updated;
@@ -460,9 +520,13 @@ async function authenticate(mode){
   finally{$("signupBtn").disabled=!(agreeEl&&agreeEl.checked);$("loginBtn").disabled=false;}
 }
 async function boot(){
-  const session=readSession();
-  if(session&&session.access_token){let current=session;if(session.expires_at&&session.expires_at<Date.now()+60000)current=await refreshSession(session);if(current&&current.access_token){const user=await fetchUser(current.access_token);if(user&&user.email){current.email=user.email;current.uid=user.id;saveSession(current);await showApp(user.email,user.id);return;}}clearSession();}
-  showGate();
+  try{
+    const session=readSession();
+    if(session&&session.access_token){let current=session;if(session.expires_at&&session.expires_at<Date.now()+60000)current=await refreshSession(session);if(current&&current.access_token){const user=await fetchUser(current.access_token);if(user&&user.email){current.email=user.email;current.uid=user.id;saveSession(current);await showApp(user.email,user.id);return;}}clearSession();}
+    showGate();
+  }catch(e){
+    showGate();showGateError("مشكلة في الاتصال. حاول تاني.");
+  }
 }
 
 const emailInput=$("email"),passwordInput=$("password");

@@ -318,7 +318,7 @@ async function apiToken(){
   if(session.expires_at&&session.expires_at<Date.now()+60000){session=await refreshSession(session);if(!session||!session.access_token)return null;}
   return session.access_token;
 }
-function isTestAccount(email){return /^sawti\.admin\.\d+@example\.com$/i.test(String(email||""));}
+function isTestAccount(email){return /^sawti\.[^@]+@example\.com$/i.test(String(email||""));}
 async function authenticatedIdentity(){
   let session=readSession();if(!session||!session.access_token)return null;
   if(session.expires_at&&session.expires_at<Date.now()+60000)session=await refreshSession(session);

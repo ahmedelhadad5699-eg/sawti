@@ -176,7 +176,7 @@
     <main>
       <section class="hero" aria-labelledby="mainTitle">
         <h1 id="mainTitle">نصّك يتحوّل لصوت جاهز</h1>
-        <p>اكتب النص أو ارفعه من PDF، اختار الصوت والأسلوب، ثم ولّد ملف WAV.</p>
+        <p>اكتب النص أو ارفعه من PDF، اختار الصوت والأسلوب، ثم ولّد ملف MP3.</p>
       </section>
       <ol class="steps" aria-label="خطوات إعداد الصوت">
         <li><b>١</b><span>اكتب أو ارفع النص</span></li>
@@ -242,7 +242,7 @@
             </div>
           </div>
           <audio id="player" preload="metadata"></audio>
-          <div class="output-actions"><a class="btn download" id="dl" download="sawti.wav">تحميل الملف</a></div>
+          <div class="output-actions"><a class="btn download" id="dl" download="sawti.mp3">تحميل الملف</a></div>
         </section>
       </div>
     </main>
@@ -255,8 +255,6 @@
 if(window.pdfjsLib) window.pdfjsLib.GlobalWorkerOptions.workerSrc="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
 const SUPABASE_URL = "https://goymhobiztqmzudzmcsh.supabase.co";
 const SUPABASE_KEY = "sb_publishable_ASdNcCNO3ZP8OmM7vo0sXA_TGs7FnN9";
-const PART_MAX_CHARS = 1000;
-const REQ_POLL_MS = 10000;
 const TERMS_VERSION = "2026-12-31-v1";
 
 const VOICES = [
@@ -279,10 +277,9 @@ const player=$("player"),dlEl=$("dl"),outCard=$("outCard"),outInfo=$("outInfo");
 const whoEl=$("who"),generateButton=$("generateButton"),generateStatus=$("generateStatus"),reqCount=$("reqCount"),limitLabel=$("limitLabel");
 const agreeEl=$("agree"),voiceChoices=$("voiceChoices"),moreVoices=$("moreVoices");
 const pdfFile=$("pdfFile"),pdfButton=$("pdfButton"),pdfStatus=$("pdfStatus"),planLine=$("planLine");
-let uid=null,submissionId=null,submissionStarted=0,reqTimer=null,reqInFlight=false,retryAvailable=false,lastUrl=null,accountLimit=1000,isUnlimited=false,multipartReady=false,policyReady=false;
-let submittedPartIds=[];
+let uid=null,reqInFlight=false,accountLimit=1000,policyReady=false;
 const SESS_KEY="vs_session_v1";
-const K={voice:"vs_voice_v2",style:"vs_style_v2",text:"vs_text_v2",submission:"vs_submission_v3"};
+const K={voice:"vs_voice_v2",style:"vs_style_v2",text:"vs_text_v2"};
 const storeKey=(name)=>name+"::"+(uid||"anon");
 
 function formatTime(seconds){
@@ -311,39 +308,14 @@ function buildVoicePicker(){
   });
   syncVoicePicker();
 }
-function splitText(raw,limit){
-  const text=(raw||"").replace(/\r\n/g,"\n").trim();if(!text)return [];
-  const sentences=text.match(/[^.!?؟۔…\n]+[.!?؟۔…]*\s*/g)||[text];
-  const parts=[];let current="";
-  const push=()=>{if(current.trim())parts.push(current.trim());current="";};
-  for(const sentence of sentences){
-    const unit=sentence.trim();if(!unit)continue;
-    if(unit.length>limit){
-      push();const words=unit.split(/\s+/);let buffer="";
-      for(const word of words){
-        if(word.length>limit){if(buffer)parts.push(buffer);buffer="";for(let i=0;i<word.length;i+=limit)parts.push(word.slice(i,i+limit));continue;}
-        const next=buffer?buffer+" "+word:word;if(next.length>limit){if(buffer)parts.push(buffer);buffer=word;}else buffer=next;
-      }
-      current=buffer;continue;
-    }
-    const next=current?current+" "+unit:unit;if(next.length>limit){push();current=unit;}else current=next;
-  }
-  push();return parts;
-}
 function updateReqCount(){
   const n=(textEl.value||"").trim().length;
-  const parts=splitText(textEl.value,PART_MAX_CHARS).length;
-  reqCount.textContent=isUnlimited
-    ? Number(n).toLocaleString("ar-EG")+" حرف · "+Number(parts).toLocaleString("ar-EG")+" جزء"
-    : Number(n).toLocaleString("ar-EG")+" / "+Number(accountLimit||1000).toLocaleString("ar-EG")+" حرف";
-  limitLabel.textContent=isUnlimited?"من غير حد لحساب المالك":"حد أقصى "+Number(accountLimit||1000).toLocaleString("ar-EG")+" حرف";
-  const over=!isUnlimited&&n>(accountLimit||1000);
-  const unsupported=parts>1&&!multipartReady;
-  generateButton.disabled=reqInFlight||!policyReady||n===0||over||unsupported;
+  reqCount.textContent=Number(n).toLocaleString("ar-EG")+" / "+Number(accountLimit).toLocaleString("ar-EG")+" حرف";
+  limitLabel.textContent="حد أقصى "+Number(accountLimit).toLocaleString("ar-EG")+" حرف";
+  const over=n>accountLimit;
+  generateButton.disabled=reqInFlight||!policyReady||n===0||over;
   if(!n)planLine.textContent="اكتب النص أو ارفع PDF.";
-  else if(over)planLine.textContent="الحد الحالي "+Number(accountLimit||1000).toLocaleString("ar-EG")+" حرف.";
-  else if(unsupported)planLine.textContent="النص أطول من الحد المتاح للحساب.";
-  else if(isUnlimited&&parts>1)planLine.textContent="هيتولد على أجزاء بنفس الصوت والأسلوب، ثم يتجمع في ملف WAV واحد.";
+  else if(over)planLine.textContent="الحد الحالي "+Number(accountLimit).toLocaleString("ar-EG")+" حرف.";
   else planLine.textContent="النص جاهز للتوليد.";
 }
 function setReqBusy(value){reqInFlight=value;generateButton.textContent=value?"جاري توليد الصوت…":"توليد الصوت";updateReqCount();}
@@ -352,8 +324,6 @@ function setReqStatus(message,cls){
   generateStatus.className="generate-status"+(cls?" "+cls:"");
 }
 function apiHeaders(token){return {"apikey":SUPABASE_KEY,"Authorization":"Bearer "+token,"Content-Type":"application/json"};}
-function stopPolling(){if(reqTimer){clearInterval(reqTimer);reqTimer=null;}}
-function clearLast(){if(lastUrl){try{URL.revokeObjectURL(lastUrl);}catch(e){}lastUrl=null;}}
 function readSession(){try{return JSON.parse(localStorage.getItem(SESS_KEY)||"null");}catch(e){return null;}}
 function saveSession(session){try{localStorage.setItem(SESS_KEY,JSON.stringify(session));}catch(e){}}
 function clearSession(){try{localStorage.removeItem(SESS_KEY);}catch(e){}}
@@ -374,174 +344,42 @@ async function authenticatedIdentity(){
 }
 async function requestAudio(){
   if(reqInFlight)return;
-  if(retryAvailable){await retrySubmission();return;}
   const text=(textEl.value||"").trim();
   if(!text){setReqStatus("اكتب النص الأول.","err");return;}
-  if(!isUnlimited&&text.length>(accountLimit||1000)){
-    setReqStatus("النص لا يتجاوز "+Number(accountLimit||1000).toLocaleString("ar-EG")+" حرف. اختصره شوية.","err");return;
+  if(text.length>accountLimit){
+    setReqStatus("الحد الأقصى "+Number(accountLimit).toLocaleString("ar-EG")+" حرف. اختصر النص شوية.","err");return;
   }
-  const parts=isUnlimited?splitText(text,PART_MAX_CHARS):[text];
-  if(parts.length>1&&!multipartReady){setReqStatus("النص أطول من الحد المتاح للحساب.","err");return;}
   const identity=await authenticatedIdentity();
   if(!identity){clearSession();showGate();showGateError("الجلسة خلصت. ادخل بحسابك تاني.");return;}
   if(isTestAccount(identity.email)){clearSession();try{localStorage.removeItem("vs_last_email");}catch(e){}showGate();showGateError("دي جلسة اختبار. سجّل الدخول بحسابك الشخصي لاستخدام التوليد.");return;}
-  if(identity.userId!==uid||identity.email.toLowerCase()!==String(whoEl.textContent||"").toLowerCase()){await showApp(identity.email,identity.userId);setReqStatus("اتحدّث الحساب المسجل. راجع الإيميل الظاهر فوق ثم اضغط «توليد الصوت».","warn");return;}
-  const voice=voiceEl.value,style=styleEl.value,token=identity.token;
-  setReqBusy(true);retryAvailable=false;setReqStatus(parts.length>1?"جاري توليد "+Number(parts.length).toLocaleString("ar-EG")+" أجزاء بنفس الصوت والأسلوب…":"جاري توليد الصوت…");
-  try{
-    const payload=parts.map((part)=>({user_id:identity.userId,text:part,voice,style}));
-    const response=await fetch(SUPABASE_URL+"/rest/v1/tts_requests?select=id,text",{
-      method:"POST",headers:Object.assign(apiHeaders(token),{"Prefer":"return=representation"}),body:JSON.stringify(payload)
-    });
-    const rows=await response.json().catch(()=>null);
-    if(!response.ok||!Array.isArray(rows)||rows.length!==parts.length){
-      setReqStatus("مقدرناش نبدأ التوليد ("+response.status+"). جرّب تاني.","err");setReqBusy(false);return;
-    }
-    const idsForText=new Map();
-    rows.forEach((row)=>{const key=String(row.text||"");if(!idsForText.has(key))idsForText.set(key,[]);idsForText.get(key).push(row.id);});
-    submittedPartIds=parts.map((part)=>{const list=idsForText.get(part);return list&&list.length?list.shift():null;});
-    if(submittedPartIds.some((id)=>!id)){setReqStatus("بدأ التوليد، لكن ترتيب الأجزاء ما اتأكدش. حدّث الصفحة للتحقق من الحالة.","err");setReqBusy(false);return;}
-    submissionId=crypto.randomUUID?crypto.randomUUID():String(Date.now());submissionStarted=Date.now();save();
-    try{localStorage.setItem(storeKey(K.submission),JSON.stringify({submissionId,ids:submittedPartIds,started:submissionStarted,voice,style}));}catch(e){}
-    setReqStatus(parts.length>1?"جاري تجهيز "+Number(parts.length).toLocaleString("ar-EG")+" أجزاء بنفس الصوت والأسلوب.":"جاري تجهيز الصوت.");
-    startPolling();
-  }catch(e){setReqStatus("مشكلة في الاتصال. جرّب تاني.","err");setReqBusy(false);}
-}
-async function retrySubmission(){
-  let saved=null;try{saved=JSON.parse(localStorage.getItem(storeKey(K.submission))||"null");}catch(e){}
-  if(!saved||!Array.isArray(saved.ids)||!saved.ids.length)return;
-  const identity=await authenticatedIdentity();
-  if(!identity||identity.userId!==uid||isTestAccount(identity.email)){retryAvailable=false;setReqBusy(false);showGate();showGateError("ادخل بالحساب نفسه قبل إعادة محاولة التوليد.");return;}
-  const token=identity.token;
-  retryAvailable=false;setReqBusy(true);setReqStatus("جاري إعادة توليد الأجزاء بنفس الصوت والأسلوب…");
-  try{
-    const rows=await readRequestRows(saved.ids,token,true);if(!rows||rows.length!==saved.ids.length)throw new Error("missing rows");
-    const retryItems=[];
-    rows.forEach((row,index)=>{if(row.status==="error"){
-      if(row.voice!==saved.voice||row.style!==saved.style)throw new Error("settings mismatch");
-      retryItems.push({index,text:row.text,voice:saved.voice,style:saved.style});
-    }});
-    if(!retryItems.length){retryAvailable=false;setReqBusy(false);setReqStatus("مافيش أجزاء بحاجة لمحاولة تانية.","ok");return;}
-    const response=await fetch(SUPABASE_URL+"/rest/v1/tts_requests?select=id,text",{
-      method:"POST",headers:Object.assign(apiHeaders(token),{"Prefer":"return=representation"}),
-      body:JSON.stringify(retryItems.map(({text,voice,style})=>({user_id:identity.userId,text,voice,style})))
-    });
-    const created=await response.json().catch(()=>null);
-    if(!response.ok||!Array.isArray(created)||created.length!==retryItems.length)throw new Error("retry insert failed");
-    const idsForText=new Map();created.forEach((row)=>{const key=String(row.text||"");if(!idsForText.has(key))idsForText.set(key,[]);idsForText.get(key).push(row.id);});
-    const newIds=saved.ids.slice();
-    retryItems.forEach((item)=>{const list=idsForText.get(item.text);if(!list||!list.length)throw new Error("retry order missing");newIds[item.index]=list.shift();});
-    submittedPartIds=newIds;submissionId=saved.submissionId||null;submissionStarted=Date.now();
-    localStorage.setItem(storeKey(K.submission),JSON.stringify({submissionId,ids:submittedPartIds,started:submissionStarted,voice:saved.voice,style:saved.style}));
-    retryAvailable=false;setReqStatus("بدأت إعادة توليد الأجزاء بنفس الصوت والأسلوب.");startPolling();
-  }catch(e){retryAvailable=true;setReqBusy(false);setReqStatus("ماقدرناش نعيد الأجزاء بنفس إعداداتها. اضغط «توليد الصوت» وحاول تاني.","err");}
-  finally{}
-}
-function startPolling(){stopPolling();pollRequest();reqTimer=setInterval(pollRequest,REQ_POLL_MS);}
-function clearSubmission(){try{localStorage.removeItem(storeKey(K.submission));}catch(e){}submissionId=null;submittedPartIds=[];}
-async function readRequestRows(ids,token,includeSettings=false){
-  const list=ids.map((id)=>encodeURIComponent(id)).join(",");
-  const fields=includeSettings?"id,status,audio_path,error,created_at,text,voice,style":"id,status,audio_path,error,created_at";
-  const response=await fetch(SUPABASE_URL+"/rest/v1/tts_requests?id=in.("+list+")&select="+fields,{headers:apiHeaders(token)});
-  if(!response.ok)return null;
-  const rows=await response.json();if(!Array.isArray(rows))return null;
-  const byId=new Map(rows.map((row)=>[String(row.id),row]));
-  return ids.map((id)=>byId.get(String(id))).filter(Boolean);
-}
-async function pollRequest(){
-  if(!submittedPartIds.length)return;
-  const token=await apiToken();if(!token)return;
-  let rows=null;
-  try{rows=await readRequestRows(submittedPartIds,token);}catch(e){return;}
-  if(!rows||!rows.length)return;
-  if(rows.length!==submittedPartIds.length)return;
-  const done=rows.filter((row)=>row.status==="done"&&row.audio_path);
-  const failed=rows.filter((row)=>row.status==="error");
-  if(failed.length){stopPolling();setReqBusy(false);retryAvailable=true;setReqStatus("بعض الأجزاء ما اكتملتش. اضغط «توليد الصوت» لإعادة المحاولة بنفس الصوت والأسلوب.","err");return;}
-  if(done.length!==rows.length){
-    const waited=Math.max(0,Math.round((Date.now()-submissionStarted)/1000));
-    setReqStatus(rows.length>1
-      ?"اكتمل "+Number(done.length).toLocaleString("ar-EG")+" من "+Number(rows.length).toLocaleString("ar-EG")+" أجزاء. بنحافظ على ترتيبها ونفس إعدادات الصوت.\nمرّ "+Number(waited).toLocaleString("ar-EG")+" ثانية."
-      :"جاري تجهيز الصوت…\nمرّ "+Number(waited).toLocaleString("ar-EG")+" ثانية.");
-    return;
+  if(identity.userId!==uid||identity.email.toLowerCase()!==String(whoEl.textContent||"").toLowerCase()){
+    await showApp(identity.email,identity.userId);setReqStatus("اتحدّث الحساب المسجل. راجع الإيميل الظاهر فوق ثم اضغط «توليد الصوت».","warn");return;
   }
-  stopPolling();setReqBusy(false);retryAvailable=false;setReqStatus("الصوت جاهز. بنجهّز الملف…");
+  setReqBusy(true);setReqStatus("جاري توليد الصوت…");
   try{
-    await playStoredGroup(rows.map((row)=>row.audio_path));
-    setReqStatus(rows.length>1?"الصوت جاهز في ملف واحد، من غير تغيير في إعدادات الصوت أو جودة WAV.":"الصوت جاهز للاستماع والتحميل.","ok");
-  }catch(e){setReqStatus("تعذّر تجهيز الملف الصوتي. اضغط «توليد الصوت» لإعادة المحاولة.","err");}
-}
-async function fetchStoredBlob(path){
-  const token=await apiToken();if(!token)throw new Error("session expired");
-  const signed=await fetch(SUPABASE_URL+"/storage/v1/object/sign/tts-audio/"+path,{method:"POST",headers:apiHeaders(token),body:JSON.stringify({expiresIn:3600})});
-  const result=await signed.json().catch(()=>null);
-  if(!signed.ok||!result||!result.signedURL)throw new Error("could not prepare audio");
-  const response=await fetch(SUPABASE_URL+"/storage/v1"+result.signedURL);
-  if(!response.ok)throw new Error("could not download audio");
-  return await response.blob();
-}
-function parseWav(blobBytes){
-  const b=blobBytes,view=new DataView(b.buffer,b.byteOffset,b.byteLength);
-  if(b.length<44||String.fromCharCode(b[0],b[1],b[2],b[3])!=="RIFF"||String.fromCharCode(b[8],b[9],b[10],b[11])!=="WAVE")throw new Error("unsupported WAV");
-  let position=12,format=1,channels=1,rate=24000,bits=16,data=null;
-  while(position+8<=b.length){
-    const id=String.fromCharCode(b[position],b[position+1],b[position+2],b[position+3]);
-    const size=view.getUint32(position+4,true),body=position+8;
-    if(body+size>b.length)throw new Error("incomplete WAV");
-    if(id==="fmt "){format=view.getUint16(body,true);channels=view.getUint16(body+2,true);rate=view.getUint32(body+4,true);bits=view.getUint16(body+14,true);}
-    if(id==="data"){data=b.subarray(body,body+size);break;}
-    position=body+size+(size%2);
-  }
-  if(!data)throw new Error("WAV audio data is missing");
-  return {format,channels,rate,bits,data};
-}
-async function joinWavFiles(blobs){
-  if(blobs.length===1)return blobs[0];
-  const parsed=[];
-  for(const blob of blobs)parsed.push(parseWav(new Uint8Array(await blob.arrayBuffer())));
-  const first=parsed[0];
-  if(first.format!==1||parsed.some((part)=>part.format!==first.format||part.channels!==first.channels||part.rate!==first.rate||part.bits!==first.bits))throw new Error("WAV formats differ");
-  const dataSize=parsed.reduce((sum,part)=>sum+part.data.length,0);
-  if(dataSize>0xffffffff-36)throw new Error("WAV is too large to join");
-  const output=new Uint8Array(44+dataSize),view=new DataView(output.buffer);
-  const write=(offset,text)=>{for(let i=0;i<text.length;i++)output[offset+i]=text.charCodeAt(i);};
-  const blockAlign=first.channels*(first.bits/8);
-  write(0,"RIFF");view.setUint32(4,36+dataSize,true);write(8,"WAVE");write(12,"fmt ");view.setUint32(16,16,true);
-  view.setUint16(20,first.format,true);view.setUint16(22,first.channels,true);view.setUint32(24,first.rate,true);
-  view.setUint32(28,first.rate*blockAlign,true);view.setUint16(32,blockAlign,true);view.setUint16(34,first.bits,true);write(36,"data");view.setUint32(40,dataSize,true);
-  let offset=44;for(const part of parsed){output.set(part.data,offset);offset+=part.data.length;}
-  return new Blob([output],{type:"audio/wav"});
-}
-async function playStoredGroup(paths){
-  const blobs=[];for(const path of paths)blobs.push(await fetchStoredBlob(path));
-  const blob=await joinWavFiles(blobs);clearLast();lastUrl=URL.createObjectURL(blob);player.src=lastUrl;
-  dlEl.href=lastUrl;dlEl.download="sawti-"+new Date().toISOString().slice(0,16).replace(/[:T]/g,"-")+".wav";
-  let seconds=0;
-  try{const wav=parseWav(new Uint8Array(await blob.arrayBuffer()));const bytesPerSecond=wav.rate*wav.channels*(wav.bits/8);if(bytesPerSecond)seconds=Math.round(wav.data.length/bytesPerSecond);}catch(e){player.addEventListener("loadedmetadata",()=>{$("duration").textContent=formatTime(player.duration);},{once:true});}
-  $("outInfo").textContent=(blob.size/1048576).toFixed(2)+" ميجابايت";
-  $("duration").textContent=formatTime(seconds);$("currentTime").textContent="0:00";$("audioProgress").style.width="0%";
-  $("playToggle").disabled=false;outCard.classList.remove("hide");
-}
-async function resumeRequest(){
-  const token=await apiToken();if(!token||!uid)return;
-  try{
-    let saved=null;try{saved=JSON.parse(localStorage.getItem(storeKey(K.submission))||"null");}catch(e){}
-    if(saved&&Array.isArray(saved.ids)&&saved.ids.length){
-      submissionId=saved.submissionId||null;submittedPartIds=saved.ids;submissionStarted=saved.started||Date.now();setReqStatus("جاري تجهيز الصوت. بنراجع "+Number(saved.ids.length).toLocaleString("ar-EG")+" جزء.");setReqBusy(true);startPolling();return;
+    const response=await fetch(SUPABASE_URL+"/functions/v1/tts-api",{
+      method:"POST",headers:apiHeaders(identity.token),
+      body:JSON.stringify({action:"generate",text,voice:"ar-EG-ShakirNeural",style:styleEl.value})
+    });
+    const result=await response.json().catch(()=>null);
+    if(!response.ok||!result||result.ok!==true||!result.url){
+      if(response.status===401){clearSession();showGate();showGateError("الجلسة خلصت. ادخل بحسابك تاني.");return;}
+      if(response.status===413&&Number.isFinite(Number(result&&result.max))){
+        accountLimit=Number(result.max);updateReqCount();
+        setReqStatus("الحد الأقصى "+Number(accountLimit).toLocaleString("ar-EG")+" حرف. اختصر النص شوية.","err");return;
+      }
+      setReqStatus(response.status===502?"تعذّر توليد الصوت دلوقتي. جرّب تاني.":"مقدرناش نولّد الصوت. جرّب تاني.","err");return;
     }
-    const response=await fetch(SUPABASE_URL+"/rest/v1/tts_requests?user_id=eq."+encodeURIComponent(uid)+"&order=created_at.desc&limit=1&select=id,status,audio_path,error,created_at",{headers:apiHeaders(token)});
-    const rows=await response.json();const row=Array.isArray(rows)?rows[0]:null;if(!row)return;
-    submittedPartIds=[row.id];submissionStarted=Date.parse(row.created_at)||Date.now();
-    if(row.status==="pending"||row.status==="working"){setReqStatus("جاري تجهيز الصوت…");setReqBusy(true);startPolling();}
-    else if(row.status==="done"&&row.audio_path){await playStoredGroup([row.audio_path]);setReqStatus("آخر ملف جاهز للاستماع والتحميل.","ok");}
-    else if(row.status==="error")setReqStatus("آخر محاولة توليد ما اكتملتش.","err");
-  }catch(e){}
+    player.src=result.url;player.load();
+    dlEl.href=result.url;dlEl.download="sawti.mp3";
+    outInfo.textContent=Number(result.bytes)>0?(Number(result.bytes)/1048576).toFixed(2)+" ميجابايت":"";
+    $("duration").textContent="0:00";$("currentTime").textContent="0:00";$("audioProgress").style.width="0%";
+    player.addEventListener("loadedmetadata",()=>{$("duration").textContent=formatTime(player.duration);},{once:true});
+    $("playToggle").disabled=false;outCard.classList.remove("hide");
+    setReqStatus("الصوت جاهز للاستماع والتحميل.","ok");
+  }catch(e){setReqStatus("مشكلة في الاتصال. جرّب تاني.","err");}
+  finally{setReqBusy(false);}
 }
-function load(){
-  try{voiceEl.value=localStorage.getItem(storeKey(K.voice))||"Sulafat";const style=localStorage.getItem(storeKey(K.style));if(style!==null)styleEl.value=style;textEl.value=localStorage.getItem(storeKey(K.text))||"";}catch(e){}
-  if(!voiceEl.value)voiceEl.value="Sulafat";syncVoicePicker();updateReqCount();
-}
-function save(){try{localStorage.setItem(storeKey(K.voice),voiceEl.value);localStorage.setItem(storeKey(K.style),styleEl.value);}catch(e){}}
 async function recordAcceptance(token,userId){
   try{await fetch(SUPABASE_URL+"/rest/v1/terms_acceptances",{method:"POST",headers:Object.assign(apiHeaders(token),{"Prefer":"return=minimal"}),body:JSON.stringify({user_id:userId,version:TERMS_VERSION})});}catch(e){}
 }
@@ -567,31 +405,22 @@ async function extractPdf(file){
   }catch(e){pdfStatus.textContent="ماقدرناش نقرا الملف. تأكد إنه PDF سليم ومش محمي.";}
   finally{pdfFile.value="";}
 }
-async function loadAccountPolicy(email){
-  accountLimit=1000;isUnlimited=false;multipartReady=false;policyReady=false;updateReqCount();
-  try{
-    const response=await fetch("./sawti-settings.json?v="+Date.now(),{cache:"no-store"});
-    if(response.ok){
-      const settings=await response.json();
-      const owner=String(settings.owner_email||"").trim().toLowerCase();
-      if(owner&&String(email||"").trim().toLowerCase()===owner){accountLimit=Infinity;isUnlimited=true;multipartReady=true;}
-    }
-  }catch(e){}
-  policyReady=true;updateReqCount();
+async function loadAccountPolicy(){
+  accountLimit=1000;policyReady=true;updateReqCount();
 }
 async function showApp(email,userId){
   if(isTestAccount(email)){
     clearSession();try{localStorage.removeItem("vs_last_email");}catch(e){}
     showGate();showGateError("دي جلسة اختبار. سجّل الدخول بحسابك الشخصي لاستخدام التوليد.");return;
   }
-  uid=userId;whoEl.textContent=email||"";gateEl.classList.add("hide");appEl.classList.remove("hide");load();submissionId=null;submittedPartIds=[];stopPolling();setReqStatus("");setReqBusy(false);outCard.classList.add("hide");clearLast();player.removeAttribute("src");dlEl.removeAttribute("href");$("playToggle").disabled=true;$("outInfo").textContent="";$("duration").textContent="0:00";$("currentTime").textContent="0:00";$("audioProgress").style.width="0%";
-  await loadAccountPolicy(email);await resumeRequest();
+  uid=userId;whoEl.textContent=email||"";gateEl.classList.add("hide");appEl.classList.remove("hide");load();setReqStatus("");setReqBusy(false);outCard.classList.add("hide");player.removeAttribute("src");dlEl.removeAttribute("href");$("playToggle").disabled=true;$("outInfo").textContent="";$("duration").textContent="0:00";$("currentTime").textContent="0:00";$("audioProgress").style.width="0%";
+  await loadAccountPolicy();
 }
 function showGate(){
-  stopPolling();setReqBusy(false);clearLast();
+  setReqBusy(false);
   try{player.removeAttribute("src");}catch(e){}
   try{dlEl.removeAttribute("href");}catch(e){}
-  outCard.classList.add("hide");submittedPartIds=[];submissionId=null;uid=null;
+  outCard.classList.add("hide");uid=null;
   appEl.classList.add("hide");gateEl.classList.remove("hide");
 }
 function showGateError(message){gateStatus.textContent=message;gateStatus.className="status err";}

@@ -43,3 +43,34 @@
 - Supabase: الدخول (إيميل وكلمة سر)، جداول `tts_requests` و`terms_acceptances` و`user_keys`، وباكِت تخزين خاص للصوت. كل الجداول عليها RLS.
 - دالتا حافة: `tts-api` (حفظ المفتاح المشفر، معالجة الطلب بالمفتاح المحفوظ، وعدّاد الطلبات المعلقة) و`tts-admin` (رفع الملف النهائي من صفحة الإدارة).
 - ملف الصوت: WAV أحادي القناة، 24kHz.
+
+## مسار الإدارة الآلي (من غير متصفح)
+
+فيه توكن طويل في الخزنة باسم **«Sawti admin API token»**. أي وكيل عايز يسلّم صوت أو يقرا الطابور بيجيبه كده، من غير ما يطبع التوكن في أي رسالة:
+
+1. افتح صفحة `token.html` من الموقع (أو من الريبو محليًا).
+2. اتعبي خانة الصفحة من الخزنة: `vault fill` على المدخل «Sawti admin API token» وحقل `password` في الخانة.
+3. اقرا قيمة الخانة من الصفحة نفسها (أو اضغط «افحص الاتصال بالطابور» للتأكد إنها شغالة).
+4. استخدمها في النداءات:
+
+```
+GET  https://goymhobiztqmzudzmcsh.supabase.co/functions/v1/admin-api/queue
+POST https://goymhobiztqmzudzmcsh.supabase.co/functions/v1/admin-api/deliver
+     {"id":"<request id>","audio_base64":"<بايتات الملف base64>"}
+POST https://goymhobiztqmzudzmcsh.supabase.co/functions/v1/admin-api/fail
+     {"id":"<request id>","error":"<سبب قصير>"}
+```
+
+كل النداءات بتحتاج `Authorization: Bearer <التوكن>`. أي توكن غلط أو ناقص بيرجع 401.
+
+مثال تسليم من الشل:
+
+```
+TOK=$(...)
+B64=$(base64 -w0 voice.wav)
+printf '{"id":"%s","audio_base64":"%s"}' "$ID" "$B64" > body.json
+curl -s -X POST "https://goymhobiztqmzudzmcsh.supabase.co/functions/v1/admin-api/deliver" \
+  -H "Authorization: Bearer $TOK" -H 'Content-Type: application/json' --data-binary @body.json
+```
+
+لو التوكن ضاع أو اتغير: يتعمل واحد جديد ويتحفظ في الخزنة وفي إعدادات المشروع (`ADMIN_API_TOKEN`).

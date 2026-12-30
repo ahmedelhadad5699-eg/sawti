@@ -52,9 +52,9 @@
   textarea:focus,input:focus{border-color:var(--acc);box-shadow:0 0 0 3px rgba(11,81,72,.09)}
   .countline{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:8px;color:var(--dim);font-size:12.5px}
   .countline strong{color:var(--acc);font-size:13px;font-weight:800}
-  .file-tools{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:14px;padding-top:13px;border-top:1px solid var(--line)}
-  .file-tools .hint{flex:1 1 170px}
-  .file-button{min-height:38px;padding:7px 12px;font-size:12.5px}
+  .file-tools{display:grid;grid-template-columns:minmax(0,1fr);gap:6px;margin:0 0 12px;padding:0}
+  .file-tools .hint{min-width:0}
+  .file-button{min-height:42px;padding:8px 14px;border-color:var(--acc);background:var(--acc-soft);color:var(--acc);font-size:13px;font-weight:800}
   .plan-line{margin-top:6px;color:var(--dim);font-size:12px}
   .voice-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
   .voice-option{min-height:68px;padding:10px 12px;border:1px solid var(--line);border-radius:14px;background:#fff;color:var(--ink);text-align:right;cursor:pointer;transition:border-color .15s,background .15s,box-shadow .15s}
@@ -67,12 +67,9 @@
   .chips{display:flex;flex-wrap:wrap;gap:7px;margin-top:11px}
   .chip{min-height:34px;padding:6px 11px;border:1px solid var(--line);border-radius:999px;background:var(--surface);color:var(--dim);font-size:12px;font-weight:700;cursor:pointer}
   .chip:hover,.chip:focus-visible{border-color:var(--acc);color:var(--acc)}
-  .request-card{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:18px;padding:19px 22px}
-  .request-card.busy{border-color:#9bb9b1}
-  .request-card h2{margin-bottom:3px}
-  .request-copy{margin:0;color:var(--dim);font-size:13px}
-  #retryBtn{margin-top:8px;color:var(--acc)}
-  .action-area{display:flex;align-items:center;gap:16px}
+  .generate-area{grid-column:1/-1;display:grid;justify-items:start;gap:6px}
+  .generate-area .btn.primary{min-width:220px}
+  .generate-status{min-height:1.4em;margin:0;color:var(--dim);font-size:12.5px}
   .btn{display:inline-flex;align-items:center;justify-content:center;gap:9px;min-height:46px;padding:11px 18px;border:1px solid var(--line);border-radius:13px;background:#fff;color:var(--ink);font-weight:800;cursor:pointer;text-decoration:none;transition:background .15s,border-color .15s,transform .08s}
   .btn:active{transform:translateY(1px)}
   .btn.primary{min-width:174px;border-color:var(--acc);background:var(--acc);color:#fff}
@@ -81,10 +78,6 @@
   .btn.tiny{min-height:36px;padding:6px 12px;border-radius:999px;font-size:12px}
   .status{margin-top:8px;color:var(--dim);font-size:13px;line-height:1.65;white-space:pre-wrap}
   .status.ok,.status.warn,.status.err{color:var(--acc)}
-  .dots{display:none;align-items:center;gap:5px}
-  .request-card.busy .dots{display:flex}
-  .dots i{width:6px;height:6px;border-radius:50%;background:var(--acc);opacity:.35;animation:pulse 1.1s infinite}
-  .dots i:nth-child(2){animation-delay:.14s}.dots i:nth-child(3){animation-delay:.28s}
   @keyframes pulse{50%{opacity:1;transform:translateY(-3px)}}
   .output-card{grid-column:1/-1;padding:22px}
   .output-top{display:flex;align-items:flex-start;justify-content:space-between;gap:14px}
@@ -117,9 +110,8 @@
   @media(max-width:780px){
     .shell{padding:18px 16px 42px}
     .grid{grid-template-columns:1fr}
-    .request-card,.output-card{grid-column:auto}
-    .request-card{grid-template-columns:1fr;align-items:start;gap:14px}
-    .action-area{justify-content:space-between}
+    .generate-area,.output-card{grid-column:auto}
+    .generate-area .btn.primary{width:100%}
     .btn.primary{width:100%}
   }
   @media(max-width:480px){
@@ -131,9 +123,9 @@
     .hero{padding:8px 0 19px}
     .hero h1{font-size:31px;letter-spacing:-.2px}
     .hero p{font-size:14px}
-    .steps{gap:6px;margin-bottom:17px}
-    .steps li{gap:6px;font-size:11.5px}
-    .steps li:not(:last-child)::after{width:16px;margin-inline-start:0}
+    .steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-items:start;gap:6px;margin-bottom:17px}
+    .steps li{display:flex;flex-direction:column;align-items:center;gap:5px;font-size:11.5px;line-height:1.25;white-space:normal;text-align:center}
+    .steps li:not(:last-child)::after{display:none}
     .steps b{width:23px;height:23px;font-size:11px}
     .card{padding:17px;border-radius:17px}
     h2{font-size:17px}
@@ -141,9 +133,6 @@
     .voice-grid{gap:7px}
     .voice-option{min-height:64px;padding:9px 10px}
     .voice-note{font-size:11px}
-    .request-card{padding:17px}
-    .action-area{gap:10px}
-    .action-area .btn.primary{min-width:0}
     .output-card{padding:17px}
     .output-top{align-items:center}
     .download{width:100%}
@@ -163,9 +152,9 @@
     <div class="gate-hero"><h1 id="gateTitle">صوت جاهز من نصّك</h1><p>اختار الصوت والأسلوب، وهنعرض ملفك هنا أول ما يجهز.</p></div>
     <div class="gate-card">
       <label class="field-label" for="email">الإيميل</label>
-      <input id="email" type="email" inputmode="email" autocomplete="email" dir="ltr" placeholder="you@example.com">
+      <input id="email" type="text" inputmode="email" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" readonly dir="ltr" placeholder="you@example.com">
       <label class="field-label" for="password">كلمة السر</label>
-      <input id="password" type="password" autocomplete="current-password" minlength="6" placeholder="٦ أحرف على الأقل">
+      <input id="password" type="password" autocomplete="new-password" readonly minlength="6" placeholder="٦ أحرف على الأقل">
       <label class="consent"><input type="checkbox" id="agree"> أوافق على الشروط وسياسة الخصوصية</label>
       <div class="gate-actions">
         <button class="btn primary" id="signupBtn" disabled>تسجيل جديد</button>
@@ -187,25 +176,25 @@
     <main>
       <section class="hero" aria-labelledby="mainTitle">
         <h1 id="mainTitle">نصّك يتحوّل لصوت جاهز</h1>
-        <p>اختار الصوت والأسلوب، وهنعرض الملف هنا أول ما يجهز.</p>
+        <p>اكتب النص أو ارفعه من PDF، اختار الصوت والأسلوب، ثم ولّد ملف WAV.</p>
       </section>
       <ol class="steps" aria-label="خطوات إعداد الصوت">
-        <li><b>١</b><span>اكتب النص</span></li>
-        <li><b>٢</b><span>اختار الصوت</span></li>
-        <li><b>٣</b><span>استلم الملف</span></li>
+        <li><b>١</b><span>اكتب أو ارفع النص</span></li>
+        <li><b>٢</b><span>اختار الصوت والأسلوب</span></li>
+        <li><b>٣</b><span>ولّد الصوت</span></li>
       </ol>
 
       <div class="grid">
         <section class="card text-card" aria-labelledby="textTitle">
-          <div class="card-head"><h2 id="textTitle">النص</h2><span class="meta">حد أقصى ١٬٠٠٠ حرف</span></div>
+          <div class="card-head"><h2 id="textTitle">النص</h2><span class="meta" id="limitLabel">حد أقصى ١٬٠٠٠ حرف</span></div>
+          <div class="file-tools">
+            <button class="btn file-button" id="pdfButton" type="button">اختيار ملف PDF</button>
+            <input class="sr-only" id="pdfFile" type="file" accept="application/pdf,.pdf" aria-label="اختر ملف PDF">
+            <p class="hint" id="pdfStatus">اختار PDF، والنص المستخرج هينزل في مربع النص. راجعه، ثم اختار الصوت والأسلوب واضغط «توليد الصوت».</p>
+          </div>
           <textarea id="text" placeholder="اكتب أو الصق النص هنا…"></textarea>
           <div class="countline"><span>عدد الأحرف</span><strong id="reqCount" aria-live="polite">٠ حرف · ٠ جزء</strong></div>
           <p class="plan-line" id="planLine">الوقت التقريبي بيظهر حسب طول النص.</p>
-          <div class="file-tools">
-            <button class="btn file-button" id="pdfButton" type="button">رفع ملف PDF</button>
-            <input class="sr-only" id="pdfFile" type="file" accept="application/pdf,.pdf" aria-label="اختر ملف PDF">
-            <p class="hint" id="pdfStatus">النص بيتقري داخل الصفحة، والملف نفسه مش بيتبعت.</p>
-          </div>
         </section>
 
         <div class="col">
@@ -231,18 +220,10 @@
           </section>
         </div>
 
-        <section class="card request-card" id="reqCard" aria-labelledby="requestTitle">
-          <div>
-            <h2 id="requestTitle">جاهز للصوت؟</h2>
-            <p class="request-copy">ابعت طلبك، وتابع حالته هنا لحد ما الملف يجهز.</p>
-            <div class="status" id="reqStatus" role="status" aria-live="polite"></div>
-            <button class="btn tiny hide" id="retryBtn" type="button">إعادة الأجزاء الفاشلة بنفس الصوت</button>
-          </div>
-          <div class="action-area">
-            <div class="dots" aria-hidden="true"><i></i><i></i><i></i></div>
-            <button class="btn primary" id="reqGo" type="button">اطلب الصوت</button>
-          </div>
-        </section>
+        <div class="generate-area">
+          <button class="btn primary" id="generateButton" type="button">توليد الصوت</button>
+          <p class="generate-status" id="generateStatus" role="status" aria-live="polite"></p>
+        </div>
 
         <section class="card output-card hide" id="outCard" aria-labelledby="outputTitle">
           <div class="output-top">
@@ -295,10 +276,10 @@ const $ = (id)=>document.getElementById(id);
 const gateEl=$("gate"),appEl=$("app"),gateStatus=$("gateStatus");
 const voiceEl=$("voice"),styleEl=$("style"),textEl=$("text");
 const player=$("player"),dlEl=$("dl"),outCard=$("outCard"),outInfo=$("outInfo");
-const whoEl=$("who"),reqCard=$("reqCard"),reqGo=$("reqGo"),reqStatus=$("reqStatus"),reqCount=$("reqCount");
-const agreeEl=$("agree"),voiceChoices=$("voiceChoices"),moreVoices=$("moreVoices"),retryBtn=$("retryBtn");
+const whoEl=$("who"),generateButton=$("generateButton"),generateStatus=$("generateStatus"),reqCount=$("reqCount"),limitLabel=$("limitLabel");
+const agreeEl=$("agree"),voiceChoices=$("voiceChoices"),moreVoices=$("moreVoices");
 const pdfFile=$("pdfFile"),pdfButton=$("pdfButton"),pdfStatus=$("pdfStatus"),planLine=$("planLine");
-let uid=null,submissionId=null,submissionStarted=0,reqTimer=null,reqInFlight=false,lastUrl=null,accountLimit=1000,isUnlimited=false,multipartReady=false,policyReady=false;
+let uid=null,submissionId=null,submissionStarted=0,reqTimer=null,reqInFlight=false,retryAvailable=false,lastUrl=null,accountLimit=1000,isUnlimited=false,multipartReady=false,policyReady=false;
 let submittedPartIds=[];
 const SESS_KEY="vs_session_v1";
 const K={voice:"vs_voice_v2",style:"vs_style_v2",text:"vs_text_v2",submission:"vs_submission_v3"};
@@ -354,20 +335,21 @@ function updateReqCount(){
   const parts=splitText(textEl.value,PART_MAX_CHARS).length;
   reqCount.textContent=isUnlimited
     ? Number(n).toLocaleString("ar-EG")+" حرف · "+Number(parts).toLocaleString("ar-EG")+" جزء"
-    : Number(n).toLocaleString("ar-EG")+" / "+Number(accountLimit||1000).toLocaleString("ar-EG")+" حرف · "+Number(parts).toLocaleString("ar-EG")+" جزء";
+    : Number(n).toLocaleString("ar-EG")+" / "+Number(accountLimit||1000).toLocaleString("ar-EG")+" حرف";
+  limitLabel.textContent=isUnlimited?"من غير حد لحساب المالك":"حد أقصى "+Number(accountLimit||1000).toLocaleString("ar-EG")+" حرف";
   const over=!isUnlimited&&n>(accountLimit||1000);
   const unsupported=parts>1&&!multipartReady;
-  reqGo.disabled=reqInFlight||!policyReady||n===0||over||unsupported;
-  if(!n)planLine.textContent="الوقت التقريبي بيظهر حسب طول النص.";
-  else if(over)planLine.textContent="حد الطلب الحالي "+Number(accountLimit||1000).toLocaleString("ar-EG")+" حرف.";
-  else if(unsupported)planLine.textContent="الطلبات الطويلة لسه مش متاحة للحساب ده.";
-  else planLine.textContent="تقريبًا "+Number(Math.max(1,parts)*5).toLocaleString("ar-EG")+" دقيقة أو أكثر حسب انتظار الطابور.";;
+  generateButton.disabled=reqInFlight||!policyReady||n===0||over||unsupported;
+  if(!n)planLine.textContent="اكتب النص أو ارفع PDF.";
+  else if(over)planLine.textContent="الحد الحالي "+Number(accountLimit||1000).toLocaleString("ar-EG")+" حرف.";
+  else if(unsupported)planLine.textContent="النص أطول من الحد المتاح للحساب.";
+  else if(isUnlimited&&parts>1)planLine.textContent="هيتولد على أجزاء بنفس الصوت والأسلوب، ثم يتجمع في ملف WAV واحد.";
+  else planLine.textContent="النص جاهز للتوليد.";
 }
-function setReqBusy(value){reqInFlight=value;updateReqCount();}
+function setReqBusy(value){reqInFlight=value;generateButton.textContent=value?"جاري توليد الصوت…":"توليد الصوت";updateReqCount();}
 function setReqStatus(message,cls){
-  reqStatus.textContent=message||"";
-  reqStatus.className="status"+(cls?" "+cls:"");
-  reqCard.classList.toggle("busy",!!message&&cls!=="ok"&&cls!=="err");
+  generateStatus.textContent=message||"";
+  generateStatus.className="generate-status"+(cls?" "+cls:"");
 }
 function apiHeaders(token){return {"apikey":SUPABASE_KEY,"Authorization":"Bearer "+token,"Content-Type":"application/json"};}
 function stopPolling(){if(reqTimer){clearInterval(reqTimer);reqTimer=null;}}
@@ -392,19 +374,20 @@ async function authenticatedIdentity(){
 }
 async function requestAudio(){
   if(reqInFlight)return;
+  if(retryAvailable){await retrySubmission();return;}
   const text=(textEl.value||"").trim();
   if(!text){setReqStatus("اكتب النص الأول.","err");return;}
   if(!isUnlimited&&text.length>(accountLimit||1000)){
-    setReqStatus("كل طلب يصل إلى "+Number(accountLimit||1000).toLocaleString("ar-EG")+" حرف. اختصر النص شوية.","err");return;
+    setReqStatus("النص لا يتجاوز "+Number(accountLimit||1000).toLocaleString("ar-EG")+" حرف. اختصره شوية.","err");return;
   }
   const parts=isUnlimited?splitText(text,PART_MAX_CHARS):[text];
-  if(parts.length>1&&!multipartReady){setReqStatus("الطلبات الطويلة لسه مش متاحة للحساب ده.","err");return;}
+  if(parts.length>1&&!multipartReady){setReqStatus("النص أطول من الحد المتاح للحساب.","err");return;}
   const identity=await authenticatedIdentity();
   if(!identity){clearSession();showGate();showGateError("الجلسة خلصت. ادخل بحسابك تاني.");return;}
-  if(isTestAccount(identity.email)){clearSession();try{localStorage.removeItem("vs_last_email");}catch(e){}showGate();showGateError("دي جلسة اختبار. سجّل الدخول بحسابك الشخصي لإرسال طلب.");return;}
-  if(identity.userId!==uid||identity.email.toLowerCase()!==String(whoEl.textContent||"").toLowerCase()){await showApp(identity.email,identity.userId);setReqStatus("اتحدّث الحساب المسجل. راجع الإيميل الظاهر فوق ثم اطلب الصوت.","warn");return;}
+  if(isTestAccount(identity.email)){clearSession();try{localStorage.removeItem("vs_last_email");}catch(e){}showGate();showGateError("دي جلسة اختبار. سجّل الدخول بحسابك الشخصي لاستخدام التوليد.");return;}
+  if(identity.userId!==uid||identity.email.toLowerCase()!==String(whoEl.textContent||"").toLowerCase()){await showApp(identity.email,identity.userId);setReqStatus("اتحدّث الحساب المسجل. راجع الإيميل الظاهر فوق ثم اضغط «توليد الصوت».","warn");return;}
   const voice=voiceEl.value,style=styleEl.value,token=identity.token;
-  setReqBusy(true);retryBtn.classList.add("hide");setReqStatus(parts.length>1?"بنبعت "+Number(parts.length).toLocaleString("ar-EG")+" أجزاء بنفس الصوت والأسلوب…":"بنبعت طلبك…");
+  setReqBusy(true);retryAvailable=false;setReqStatus(parts.length>1?"جاري توليد "+Number(parts.length).toLocaleString("ar-EG")+" أجزاء بنفس الصوت والأسلوب…":"جاري توليد الصوت…");
   try{
     const payload=parts.map((part)=>({user_id:identity.userId,text:part,voice,style}));
     const response=await fetch(SUPABASE_URL+"/rest/v1/tts_requests?select=id,text",{
@@ -412,15 +395,15 @@ async function requestAudio(){
     });
     const rows=await response.json().catch(()=>null);
     if(!response.ok||!Array.isArray(rows)||rows.length!==parts.length){
-      setReqStatus("مقدرناش نبعت الطلب ("+response.status+"). جرّب تاني.","err");setReqBusy(false);return;
+      setReqStatus("مقدرناش نبدأ التوليد ("+response.status+"). جرّب تاني.","err");setReqBusy(false);return;
     }
     const idsForText=new Map();
     rows.forEach((row)=>{const key=String(row.text||"");if(!idsForText.has(key))idsForText.set(key,[]);idsForText.get(key).push(row.id);});
     submittedPartIds=parts.map((part)=>{const list=idsForText.get(part);return list&&list.length?list.shift():null;});
-    if(submittedPartIds.some((id)=>!id)){setReqStatus("الطلب اتسجل، لكن ترتيب الأجزاء ما اتأكدش. حدّث الصفحة وتابع آخر طلب.","err");setReqBusy(false);return;}
+    if(submittedPartIds.some((id)=>!id)){setReqStatus("بدأ التوليد، لكن ترتيب الأجزاء ما اتأكدش. حدّث الصفحة للتحقق من الحالة.","err");setReqBusy(false);return;}
     submissionId=crypto.randomUUID?crypto.randomUUID():String(Date.now());submissionStarted=Date.now();save();
     try{localStorage.setItem(storeKey(K.submission),JSON.stringify({submissionId,ids:submittedPartIds,started:submissionStarted,voice,style}));}catch(e){}
-    setReqStatus(parts.length>1?"طلبك وصل في "+Number(parts.length).toLocaleString("ar-EG")+" أجزاء، بنفس الصوت والأسلوب. جاري تجهيزها بالترتيب.":"طلبك وصل. هتلاقي حالته هنا لحد ما الصوت يجهز.");
+    setReqStatus(parts.length>1?"جاري تجهيز "+Number(parts.length).toLocaleString("ar-EG")+" أجزاء بنفس الصوت والأسلوب.":"جاري تجهيز الصوت.");
     startPolling();
   }catch(e){setReqStatus("مشكلة في الاتصال. جرّب تاني.","err");setReqBusy(false);}
 }
@@ -428,9 +411,9 @@ async function retrySubmission(){
   let saved=null;try{saved=JSON.parse(localStorage.getItem(storeKey(K.submission))||"null");}catch(e){}
   if(!saved||!Array.isArray(saved.ids)||!saved.ids.length)return;
   const identity=await authenticatedIdentity();
-  if(!identity||identity.userId!==uid||isTestAccount(identity.email)){retryBtn.classList.add("hide");setReqBusy(false);showGate();showGateError("ادخل بالحساب نفسه الذي أرسل الطلب قبل إعادة المحاولة.");return;}
+  if(!identity||identity.userId!==uid||isTestAccount(identity.email)){retryAvailable=false;setReqBusy(false);showGate();showGateError("ادخل بالحساب نفسه قبل إعادة محاولة التوليد.");return;}
   const token=identity.token;
-  retryBtn.disabled=true;setReqBusy(true);setReqStatus("بنعيد الأجزاء الفاشلة بنفس الصوت والأسلوب…");
+  retryAvailable=false;setReqBusy(true);setReqStatus("جاري إعادة توليد الأجزاء بنفس الصوت والأسلوب…");
   try{
     const rows=await readRequestRows(saved.ids,token,true);if(!rows||rows.length!==saved.ids.length)throw new Error("missing rows");
     const retryItems=[];
@@ -438,7 +421,7 @@ async function retrySubmission(){
       if(row.voice!==saved.voice||row.style!==saved.style)throw new Error("settings mismatch");
       retryItems.push({index,text:row.text,voice:saved.voice,style:saved.style});
     }});
-    if(!retryItems.length){retryBtn.classList.add("hide");setReqBusy(false);setReqStatus("مافيش أجزاء فاشلة لإعادتها.","ok");return;}
+    if(!retryItems.length){retryAvailable=false;setReqBusy(false);setReqStatus("مافيش أجزاء بحاجة لمحاولة تانية.","ok");return;}
     const response=await fetch(SUPABASE_URL+"/rest/v1/tts_requests?select=id,text",{
       method:"POST",headers:Object.assign(apiHeaders(token),{"Prefer":"return=representation"}),
       body:JSON.stringify(retryItems.map(({text,voice,style})=>({user_id:identity.userId,text,voice,style})))
@@ -450,9 +433,9 @@ async function retrySubmission(){
     retryItems.forEach((item)=>{const list=idsForText.get(item.text);if(!list||!list.length)throw new Error("retry order missing");newIds[item.index]=list.shift();});
     submittedPartIds=newIds;submissionId=saved.submissionId||null;submissionStarted=Date.now();
     localStorage.setItem(storeKey(K.submission),JSON.stringify({submissionId,ids:submittedPartIds,started:submissionStarted,voice:saved.voice,style:saved.style}));
-    retryBtn.classList.add("hide");setReqStatus("الأجزاء الفاشلة اتبعت تاني بنفس الصوت والأسلوب. جاري متابعتها.");startPolling();
-  }catch(e){setReqBusy(false);setReqStatus("ماقدرناش نعيد الأجزاء بنفس إعداداتها. ما اتبعتش محاولة جديدة.","err");}
-  finally{retryBtn.disabled=false;}
+    retryAvailable=false;setReqStatus("بدأت إعادة توليد الأجزاء بنفس الصوت والأسلوب.");startPolling();
+  }catch(e){retryAvailable=true;setReqBusy(false);setReqStatus("ماقدرناش نعيد الأجزاء بنفس إعداداتها. اضغط «توليد الصوت» وحاول تاني.","err");}
+  finally{}
 }
 function startPolling(){stopPolling();pollRequest();reqTimer=setInterval(pollRequest,REQ_POLL_MS);}
 function clearSubmission(){try{localStorage.removeItem(storeKey(K.submission));}catch(e){}submissionId=null;submittedPartIds=[];}
@@ -474,19 +457,19 @@ async function pollRequest(){
   if(rows.length!==submittedPartIds.length)return;
   const done=rows.filter((row)=>row.status==="done"&&row.audio_path);
   const failed=rows.filter((row)=>row.status==="error");
-  if(failed.length){stopPolling();setReqBusy(false);retryBtn.classList.remove("hide");setReqStatus("جزء من الطلب ما اكتملش. تقدر تعيده بنفس الصوت والأسلوب.","err");return;}
+  if(failed.length){stopPolling();setReqBusy(false);retryAvailable=true;setReqStatus("بعض الأجزاء ما اكتملتش. اضغط «توليد الصوت» لإعادة المحاولة بنفس الصوت والأسلوب.","err");return;}
   if(done.length!==rows.length){
     const waited=Math.max(0,Math.round((Date.now()-submissionStarted)/1000));
     setReqStatus(rows.length>1
       ?"اكتمل "+Number(done.length).toLocaleString("ar-EG")+" من "+Number(rows.length).toLocaleString("ar-EG")+" أجزاء. بنحافظ على ترتيبها ونفس إعدادات الصوت.\nمرّ "+Number(waited).toLocaleString("ar-EG")+" ثانية."
-      :"طلبك وصل. جاري تجهيز الصوت…\nمرّ "+Number(waited).toLocaleString("ar-EG")+" ثانية.");
+      :"جاري تجهيز الصوت…\nمرّ "+Number(waited).toLocaleString("ar-EG")+" ثانية.");
     return;
   }
-  stopPolling();setReqBusy(false);retryBtn.classList.add("hide");setReqStatus("الصوت جاهز. بنجهّز الملف…");
+  stopPolling();setReqBusy(false);retryAvailable=false;setReqStatus("الصوت جاهز. بنجهّز الملف…");
   try{
     await playStoredGroup(rows.map((row)=>row.audio_path));
     setReqStatus(rows.length>1?"الصوت جاهز في ملف واحد، من غير تغيير في إعدادات الصوت أو جودة WAV.":"الصوت جاهز للاستماع والتحميل.","ok");
-  }catch(e){setReqStatus("تعذّر تجهيز الملف الصوتي. جرّب إرسال الطلب مرة تانية.","err");}
+  }catch(e){setReqStatus("تعذّر تجهيز الملف الصوتي. اضغط «توليد الصوت» لإعادة المحاولة.","err");}
 }
 async function fetchStoredBlob(path){
   const token=await apiToken();if(!token)throw new Error("session expired");
@@ -544,14 +527,14 @@ async function resumeRequest(){
   try{
     let saved=null;try{saved=JSON.parse(localStorage.getItem(storeKey(K.submission))||"null");}catch(e){}
     if(saved&&Array.isArray(saved.ids)&&saved.ids.length){
-      submissionId=saved.submissionId||null;submittedPartIds=saved.ids;submissionStarted=saved.started||Date.now();setReqStatus("طلبك وصل. جاري متابعة "+Number(saved.ids.length).toLocaleString("ar-EG")+" جزء.");setReqBusy(true);startPolling();return;
+      submissionId=saved.submissionId||null;submittedPartIds=saved.ids;submissionStarted=saved.started||Date.now();setReqStatus("جاري تجهيز الصوت. بنراجع "+Number(saved.ids.length).toLocaleString("ar-EG")+" جزء.");setReqBusy(true);startPolling();return;
     }
     const response=await fetch(SUPABASE_URL+"/rest/v1/tts_requests?user_id=eq."+encodeURIComponent(uid)+"&order=created_at.desc&limit=1&select=id,status,audio_path,error,created_at",{headers:apiHeaders(token)});
     const rows=await response.json();const row=Array.isArray(rows)?rows[0]:null;if(!row)return;
     submittedPartIds=[row.id];submissionStarted=Date.parse(row.created_at)||Date.now();
-    if(row.status==="pending"||row.status==="working"){setReqStatus("طلبك وصل. جاري تجهيز الصوت…");setReqBusy(true);startPolling();}
+    if(row.status==="pending"||row.status==="working"){setReqStatus("جاري تجهيز الصوت…");setReqBusy(true);startPolling();}
     else if(row.status==="done"&&row.audio_path){await playStoredGroup([row.audio_path]);setReqStatus("آخر ملف جاهز للاستماع والتحميل.","ok");}
-    else if(row.status==="error")setReqStatus("آخر طلب ما اكتملش.","err");
+    else if(row.status==="error")setReqStatus("آخر محاولة توليد ما اكتملتش.","err");
   }catch(e){}
 }
 function load(){
@@ -578,7 +561,7 @@ async function extractPdf(file){
     if(!extracted){pdfStatus.textContent="الملف مفيهوش نص قابل للقراءة. ممكن يكون صورة ممسوحة ضوئيًا.";await pdf.destroy();return;}
     textEl.value=extracted;updateReqCount();
     try{localStorage.setItem(storeKey(K.text),textEl.value);}catch(e){}
-    pdfStatus.textContent="تم استخراج النص من "+Number(pdf.numPages).toLocaleString("ar-EG")+" صفحة. راجعه قبل الإرسال.";
+    pdfStatus.textContent="تم استخراج النص من "+Number(pdf.numPages).toLocaleString("ar-EG")+" صفحة ووضعه في المربع. راجعه، ثم اختار الصوت والأسلوب واضغط «توليد الصوت».";
     textEl.focus();
     await pdf.destroy();
   }catch(e){pdfStatus.textContent="ماقدرناش نقرا الملف. تأكد إنه PDF سليم ومش محمي.";}
@@ -599,7 +582,7 @@ async function loadAccountPolicy(email){
 async function showApp(email,userId){
   if(isTestAccount(email)){
     clearSession();try{localStorage.removeItem("vs_last_email");}catch(e){}
-    showGate();showGateError("دي جلسة اختبار. سجّل الدخول بحسابك الشخصي لإرسال طلب.");return;
+    showGate();showGateError("دي جلسة اختبار. سجّل الدخول بحسابك الشخصي لاستخدام التوليد.");return;
   }
   uid=userId;whoEl.textContent=email||"";gateEl.classList.add("hide");appEl.classList.remove("hide");load();submissionId=null;submittedPartIds=[];stopPolling();setReqStatus("");setReqBusy(false);outCard.classList.add("hide");clearLast();player.removeAttribute("src");dlEl.removeAttribute("href");$("playToggle").disabled=true;$("outInfo").textContent="";$("duration").textContent="0:00";$("currentTime").textContent="0:00";$("audioProgress").style.width="0%";
   await loadAccountPolicy(email);await resumeRequest();
@@ -628,7 +611,7 @@ function friendlyAuthError(data,status,mode){
   if(mode==="signup"&&(status===409||/already registered|user already exists|email_exists/.test(code+" "+message)))return "الإيميل ده مسجل بالفعل. اختار «دخول» بدل «تسجيل جديد».";
   if(mode==="login"&&(status===400||status===401)&&/invalid login credentials|invalid_credentials|invalid_grant|invalid password/.test(code+" "+message))return "الإيميل أو كلمة السر مش صح. راجعهم وحاول تاني.";
   if(mode==="signup"&&/password.*(weak|short|length)|weak_password/.test(code+" "+message))return "كلمة السر قصيرة أو ضعيفة. استخدم ٦ أحرف على الأقل.";
-  if(status===429)return "طلبات كتير دلوقتي. استنى شوية وجرب تاني.";
+  if(status===429)return "فيه محاولات كتير دلوقتي. استنى شوية وجرب تاني.";
   return "حصلت مشكلة في الدخول. راجع الإيميل وكلمة السر وحاول تاني. ("+status+")";
 }
 async function authenticate(mode){
@@ -655,6 +638,9 @@ async function boot(){
   showGate();
 }
 
+const emailInput=$("email"),passwordInput=$("password");
+[emailInput,passwordInput].forEach((field)=>field.addEventListener("focus",()=>field.removeAttribute("readonly"),{once:true}));
+
 buildVoicePicker();
 moreVoices.addEventListener("click",()=>{
   const expanded=moreVoices.getAttribute("aria-expanded")==="true";
@@ -670,8 +656,7 @@ textEl.addEventListener("input",()=>{updateReqCount();try{localStorage.setItem(s
 styleEl.addEventListener("input",()=>{try{localStorage.setItem(storeKey(K.style),styleEl.value);}catch(e){}});
 styleEl.addEventListener("change",save);voiceEl.addEventListener("change",()=>{syncVoicePicker();save();});
 document.querySelectorAll("#stylePresets .chip").forEach((button)=>button.addEventListener("click",()=>{styleEl.value=button.dataset.s||"";save();}));
-reqGo.addEventListener("click",requestAudio);
-retryBtn.addEventListener("click",retrySubmission);
+generateButton.addEventListener("click",requestAudio);
 $("playToggle").addEventListener("click",()=>{if(player.paused)player.play().catch(()=>{});else player.pause();});
 pdfButton.addEventListener("click",()=>pdfFile.click());
 pdfFile.addEventListener("change",()=>extractPdf(pdfFile.files&&pdfFile.files[0]));
